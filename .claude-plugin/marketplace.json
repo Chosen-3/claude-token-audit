@@ -1,0 +1,12 @@
+{
+  "name": "claude-token-audit",
+  "owner": { "name": "Chosen-3" },
+  "plugins": [
+    {
+      "name": "token-audit",
+      "source": "./",
+      "description": "Measure where your Claude Code tokens go and get a ranked list of what to trim.",
+      "version": "0.1.0"
+    }
+  ]
+}

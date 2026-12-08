@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code token audit</title>
+<style>
+  :root { --surface:#fcfcfb; --panel:#f4f3f0; --line:#e2e0da; --text:#0b0b0b; --text-2:#52514e; --muted:#75736e;
+    --bar:#2a78d6; --bar-hover:#1f62b3; --track:#ecebe7; --code-bg:#1d1d1b; --code-text:#f0efec; }
+  @media (prefers-color-scheme: dark) { :root { --surface:#1a1a19; --panel:#232321; --line:#383835; --text:#f0efec;
+    --text-2:#c3c2b7; --muted:#9c9a92; --bar:#3987e5; --bar-hover:#5c9df0; --track:#2c2c2a; --code-bg:#111110; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--surface); color:var(--text); font:16px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:30px; line-height:1.2; margin:0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size:21px; margin:56px 0 10px; padding-top:18px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:28px 0 6px; }
+  p { margin:8px 0; } a { color:var(--bar); text-underline-offset:2px; } a:hover { color:var(--bar-hover); }
+  .sub { color:var(--text-2); margin:0 0 28px; } .muted { color:var(--muted); font-size:14px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin:18px 0 8px; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .tile .num { font-size:26px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .tile .lbl { color:var(--text-2); font-size:14px; line-height:1.35; }
+  .short { background:var(--panel); border-left:4px solid var(--bar); border-radius:6px; padding:14px 18px; margin:20px 0; }
+  .short li { margin:6px 0; }
+  .chart { margin:14px 0 6px; } .chart-title { font-weight:600; margin-bottom:8px; }
+  .row { display:grid; grid-template-columns:170px 1fr 92px; align-items:center; gap:10px; margin-bottom:2px; }
+  .row .name { color:var(--text-2); font-size:14px; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .track { height:20px; background:var(--track); border-radius:0 4px 4px 0; }
+  .row .bar { height:100%; background:var(--bar); border-radius:0 4px 4px 0; min-width:2px; }
+  .row .bar:hover, .row .bar:focus { background:var(--bar-hover); outline:none; }
+  .row .val { font-size:14px; font-variant-numeric:tabular-nums; }
+  details.tbl { margin:6px 0 4px; font-size:14px; } details.tbl summary { color:var(--muted); cursor:pointer; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:10px 0; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--text-2); font-weight:600; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; font-size:12px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); color:var(--text-2); white-space:nowrap; }
+  .tag.m { border-color:var(--bar); color:var(--bar); }
+  code { font-family:Consolas, "Cascadia Mono", monospace; font-size:0.92em; background:var(--panel); padding:1px 4px; border-radius:3px; }
+  .prompt-wrap { position:relative; margin:14px 0; }
+  pre.prompt { background:var(--code-bg); color:var(--code-text); padding:18px; border-radius:8px; white-space:pre-wrap;
+    word-wrap:break-word; font:13.5px/1.5 Consolas, "Cascadia Mono", monospace; margin:0; max-height:560px; overflow:auto; }
+  button.copy { position:absolute; top:10px; right:10px; font:600 13px "Segoe UI", system-ui, sans-serif; padding:6px 12px;
+    border-radius:6px; border:1px solid #555; background:#2c2c2a; color:#f0efec; cursor:pointer; }
+  #tip { position:fixed; pointer-events:none; background:var(--text); color:var(--surface); font-size:13px; padding:6px 9px;
+    border-radius:5px; opacity:0; transition:opacity .08s; max-width:260px; z-index:10; }
+  #tip strong { display:block; font-size:14px; }
+  @media (max-width:620px) { main { padding:32px 16px 60px; } .row { grid-template-columns:96px 1fr 64px; gap:8px; }
+    table { display:block; overflow-x:auto; } code { word-break:break-word; } h1 { font-size:25px; } }
+  @media print { button.copy { display:none; } pre.prompt { max-height:none; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Where your Claude Code tokens go — and how to use fewer</h1>
+<p class="sub">Claude Code logs from {{SINCE}} to {{UNTIL}} ({{DAYS}} days). Built from your own transcripts on this machine; nothing was changed or sent anywhere. This page lists your project folder names, so check it before you share it.</p>
+<div class="tiles">{{TILES}}</div>
+
+<div class="short"><strong>The short version</strong><ul>
+  <li><strong>Claude re-reads everything on every step.</strong> Each time it answers or uses a tool, it re-sends the whole conversation so far. That re-reading is {{REREAD}} of all tokens.</li>
+  <li><strong>The start-up load rides on every call.</strong> Tools, skills, plugins, CLAUDE.md and memory load before you type anything — about {{FIRST}} tokens per session — and they make up about {{BASE}} of all tokens.</li>
+  <li><strong>Helpers (subagents) make {{SUBCALLS}} of calls,</strong> and {{SUBPREM}} of those run on Opus or Fable.</li>
+  <li><strong>Settings usually beat add-on tools.</strong> The ranked list below shows what to change first.</li>
+</ul></div>
+
+<h2>1. What used the tokens</h2>
+<h3>Re-reading, not writing, is the cost</h3>
+<p>Claude keeps a “cache” of the conversation so it can re-read it cheaply. Cheap per token, but it happens on every step. Writing a fresh cache costs more, and replies cost the most per token — yet there are few of them.</p>
+{{COSTCHART}}
+<p class="muted">Shares are estimated from Claude’s standard price ratios; the token counts are measured.</p>
+
+<h3>Which models it went to</h3>
+<p>Your settings say <code>{{SETMODEL}}</code>. {{MAINPREM}} of main-conversation calls ran on Opus or Fable.{{MONEYLINE}}</p>
+{{MODELCHART}}
+
+<h3>The start-up load</h3>
+<p>A new session starts at about <strong>{{FIRST}} tokens</strong> (helpers at about {{SUBFIRST}}). Because it is re-sent on every step, it is about <strong>{{BASE}} of all tokens</strong>. What loads: {{LOADS}}, the plugins below, <code>CLAUDE.md</code> (≈ {{CLAUDEMD}} tokens) and the largest <code>MEMORY.md</code> (≈ {{MEMMD}} tokens). Run <code>/context</code> for the exact split.</p>
+{{WEEKCHART}}
+
+<h3>Helpers (subagents)</h3>
+<p>{{SUBCALLS}} of calls and {{SUBCTX}} of tokens come from subagents. {{LAUNCH}} helper launches named no model, so they used their agent definition’s model or the main conversation’s.</p>
+{{FAMCHART}}
+
+<h3>Context size and big sessions</h3>
+{{BANDCHART}}
+<p>The 10 biggest sessions used <strong>{{TOPSHARE}} of all tokens</strong>.</p>
+<details class="tbl"><summary>Show the 10 biggest sessions</summary>
+<table><thead><tr><th>Session</th><th>Project folder</th><th>Main model</th><th class="n">Tokens</th><th class="n">Helpers</th></tr></thead><tbody>{{TOPROWS}}</tbody></table></details>
+
+<h3>Cache rebuilds</h3>
+<p>{{REBUILDS}} times, mid-session, Claude rewrote most of its cache from scratch — {{REBUILDSHARE}} of all cache writing. Common causes: switching models, a pause long enough for the cache to expire, or a change in loaded tools.</p>
+
+<h2>2. What would trim tokens</h2>
+<p>“Measured” comes straight from your logs; “estimate” is worked out from measured numbers and should be confirmed after the change.</p>
+<table><thead><tr><th>#</th><th>Change</th><th class="n">Size</th><th>Evidence</th><th>Effort</th></tr></thead><tbody>{{TRIMS}}</tbody></table>
+
+<h3>Loaded but unused</h3>
+<ul>{{UNUSED}}</ul>
+{{DUPS}}
+<table><thead><tr><th>Enabled plugin</th><th class="n">Uses</th><th>What it loads</th></tr></thead><tbody>{{PLUGROWS}}</tbody></table>
+<p class="muted">Plugin use counts skill, agent, command and MCP-tool calls in the transcripts. Hooks and status-line mods leave no trace there, so a plugin used only through them shows 0.</p>
+
+<h2>3. Repos and advice</h2>
+<p>Independent tests found most “token saver” repos save far less than their pages claim, and tools that shorten replies help least when replies are a small part of the cost. Fit them to what this report shows (checked {{CHECKED}}):</p>
+<table><thead><tr><th>Repo</th><th>What it does</th><th>When it fits</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/ryoppippi/ccusage">ccusage</a></td><td>Spend by day and model from your logs.</td><td><strong>Use</strong> weekly to see if changes worked.</td></tr>
+<tr><td><a href="https://github.com/getagentseal/codeburn">codeburn</a></td><td><code>codeburn optimize</code> points out waste.</td><td><strong>Try</strong> the command-line version (its desktop app sends usage data by default).</td></tr>
+<tr><td><a href="https://github.com/drona23/claude-token-efficient">claude-token-efficient</a></td><td>A tiny block of “be brief” rules for CLAUDE.md.</td><td><strong>Try</strong> if replies are a big share of cost.</td></tr>
+<tr><td><a href="https://github.com/oraios/serena">serena</a>, <a href="https://github.com/Mibayy/token-savior">token-savior</a></td><td>Read one function instead of a whole file.</td><td><strong>Maybe</strong> if helpers grow large reading code. Trial in one repo and measure.</td></tr>
+<tr><td><a href="https://github.com/JuliusBrussee/caveman">caveman</a></td><td>Very short replies.</td><td><strong>Optional</strong>; turn its usage data off.</td></tr>
+<tr><td><a href="https://github.com/mksglu/context-mode">context-mode</a></td><td>Keeps big tool output out of context.</td><td><strong>Unproven</strong> by independent tests; adds hooks. Measure before keeping.</td></tr>
+<tr><td><a href="https://github.com/rtk-ai/rtk">rtk</a>, <a href="https://github.com/teamchong/pxpipe">pxpipe</a>, <a href="https://github.com/headroomlabs-ai/headroom">headroom</a></td><td>Compress command output or all traffic.</td><td><strong>Skip</strong> in most setups: no saving in independent tests, lost exact codes, or a proxy for all traffic.</td></tr>
+</tbody></table>
+<p class="muted">Sources: <a href="https://computingforgeeks.com/reduce-claude-code-token-usage-tools/">computingforgeeks</a>, <a href="https://www.shippingskool.com/blog/reduce-claude-code-token-usage-github-repos">shippingskool</a>.</p>
+<h3>Habits that cost nothing</h3>
+<ul><li>Start a new session (<code>/clear</code>) for each new task.</li>
+<li>Pick the model at the start; switching mid-session rebuilds the cache.</li>
+<li>Name the model when starting helpers: <code>sonnet</code> for routine work, <code>haiku</code> for simple reading.</li>
+<li>Check <code>/context</code> now and then; if the start-up number climbs, something new is loading.</li></ul>
+
+<h2>4. Prompt to paste into Claude Code</h2>
+<p>Open Claude Code, type <code>/context</code> and press Enter, then paste this. It changes nothing without your yes.</p>
+<div class="prompt-wrap"><button class="copy" type="button">Copy</button><pre class="prompt" id="prompt">{{PROMPT}}</pre></div>
+
+<h2>How these numbers were measured</h2>
+<ul class="muted">
+<li>{{FILES}} transcript files ({{GB}} GB) read locally; {{BAD}} unreadable lines skipped. Only totals were kept.</li>
+<li>A model call is an assistant record with usage, counted once per message and request id. Context = input + cache read + cache write.</li>
+<li>{{CCLINE}} List price is what the same tokens would cost on the API — a fair comparison, not your bill.</li>
+<li>Text sizes are estimates (characters ÷ 4). Generated {{GENERATED}} by claude-token-audit.</li>
+</ul>
+</main>
+<div id="tip" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  var tip = document.getElementById('tip');
+  function fmt(v, unit) {
+    if (unit === '$') return '$' + v.toLocaleString('en-US');
+    if (unit === 'k tokens') return v + 'k';
+    return (v < 0.05 && v > 0 ? '<0.1' : v.toFixed(1)) + '%';
+  }
+  document.querySelectorAll('.chart').forEach(function (chart) {
+    var unit = chart.getAttribute('data-unit');
+    var holder = chart.querySelector('.bars');
+    var rows = JSON.parse(holder.getAttribute('data-rows'));
+    var max = Math.max.apply(null, rows.map(function (r) { return r[1]; }));
+    rows.forEach(function (r) {
+      var row = document.createElement('div'); row.className = 'row';
+      var name = document.createElement('div'); name.className = 'name'; name.textContent = r[0]; name.title = r[0];
+      var track = document.createElement('div'); track.className = 'track';
+      var bar = document.createElement('div'); bar.className = 'bar';
+      bar.style.width = (max ? (r[1] / max * 100) : 0) + '%'; bar.tabIndex = 0;
+      bar.setAttribute('aria-label', r[0] + ': ' + fmt(r[1], unit) + (r[2] ? ', ' + r[2] : ''));
+      var val = document.createElement('div'); val.className = 'val'; val.textContent = fmt(r[1], unit);
+      function show(ev) {
+        tip.textContent = '';
+        var s = document.createElement('strong'); s.textContent = fmt(r[1], unit); tip.appendChild(s);
+        tip.appendChild(document.createTextNode(r[0] + (r[2] ? ' · ' + r[2] : '')));
+        var rect = bar.getBoundingClientRect();
+        var x = ev && ev.clientX ? ev.clientX : rect.right, y = ev && ev.clientY ? ev.clientY : rect.top;
+        tip.style.left = Math.min(x + 12, window.innerWidth - 280) + 'px'; tip.style.top = (y - 46) + 'px'; tip.style.opacity = 1;
+      }
+      function hide() { tip.style.opacity = 0; }
+      bar.addEventListener('pointermove', show); bar.addEventListener('focus', show);
+      bar.addEventListener('pointerleave', hide); bar.addEventListener('blur', hide);
+      track.appendChild(bar); row.appendChild(name); row.appendChild(track); row.appendChild(val); holder.appendChild(row);
+    });
+    var det = document.createElement('details'); det.className = 'tbl';
+    var sum = document.createElement('summary'); sum.textContent = 'Show as a table'; det.appendChild(sum);
+    var t = document.createElement('table'), tb = document.createElement('tbody');
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      [r[0], fmt(r[1], unit), r[2] || ''].forEach(function (c, i) {
+        var td = document.createElement('td'); td.textContent = c; if (i === 1) td.className = 'n'; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); det.appendChild(t); chart.appendChild(det);
+  });
+  var btn = document.querySelector('button.copy');
+  btn.addEventListener('click', function () {
+    var text = document.getElementById('prompt').textContent;
+    function done() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1600); }
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (err) { btn.textContent = 'Select the text and copy'; }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+  });
+})();
+</script>
+</body>
+</html>
