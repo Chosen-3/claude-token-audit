@@ -23,7 +23,7 @@ description: Run, verify and extend the claude-token-audit repo (scanner, HTML r
   version line in `skills/token-audit/SKILL.md` ## Verify.
 
 ## Verify
-- `python -m unittest discover -s tests -t .` ends with `OK` (9 tests).
+- `python -m unittest discover -s tests -t .` ends with `OK` (10 tests).
 - `python audit.py --version` prints `claude-token-audit 0.1.0`.
 - Running the audit on the demo fixture writes `scan.json`, `REPORT.html` and `PROMPT.md`.
 - `REPORT.html` contains no `{{` and renders with no console errors in light and dark mode.

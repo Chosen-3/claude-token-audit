@@ -184,8 +184,9 @@ prompt uses both.
 ## Development
 
 ```bash
-python -m unittest discover -s tests -t .   # 9 tests on made-up data
+python -m unittest discover -s tests -t .   # 10 tests on made-up data
 python docs/make_screenshot.py              # regenerate the README images (needs playwright)
+python docs/make_icon.py                    # regenerate the plugin icon (needs playwright)
 ```
 
 ```text

@@ -1,6 +1,9 @@
 {
   "name": "claude-token-audit",
   "owner": { "name": "Chosen-3" },
+  "metadata": {
+    "description": "Local, read-only Claude Code token audit: where the tokens go and what to cut first."
+  },
   "plugins": [
     {
       "name": "token-audit",

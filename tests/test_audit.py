@@ -85,6 +85,16 @@ class DemoFixture(unittest.TestCase):
             money = analyze(json.loads((out / 'scan.json').read_text(encoding='utf-8')), load_ccusage(cc))['money']
             self.assertGreater(money['helpers'], 0)
 
+    def test_zero_context_is_explicit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            claude = Path(tmp) / '.claude'
+            f = claude / 'projects' / 'p' / 's.jsonl'
+            f.parent.mkdir(parents=True)
+            f.write_text(json.dumps({'type': 'assistant', 'requestId': 'r', 'timestamp': NOW.isoformat(),
+                                     'message': {'id': 'm', 'model': 'claude-sonnet-5-5', 'usage': {}}}) + '\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, '0 context tokens'):
+                scan(claude, 30, now=NOW)
+
     def test_missing_folder_is_explicit(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(FileNotFoundError):

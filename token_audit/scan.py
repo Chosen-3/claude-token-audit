@@ -219,6 +219,8 @@ def _summarize(calls, launches, file_meta, usage, scope) -> dict:
     for c in calls:
         c['ctx'] = c['input'] + c['cr'] + c['cw']
     total_ctx = sum(c['ctx'] for c in calls)
+    if total_ctx == 0:
+        raise ValueError(f'all {len(calls)} model calls report 0 context tokens; the transcript usage fields may have changed')
     tokens = {
         'input': sum(c['input'] for c in calls), 'output': sum(c['output'] for c in calls),
         'cache_read': sum(c['cr'] for c in calls), 'cache_write': sum(c['cw'] for c in calls),
