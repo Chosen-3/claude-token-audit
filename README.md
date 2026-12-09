@@ -339,11 +339,13 @@ Issues and pull requests are welcome, especially new findings worth ranking and 
 <br>
 
 <p align="center">
+  <a href="https://chosen-systems.net">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset=".github/readme/footer-narrow.svg">
     <source media="(max-width: 600px)" srcset=".github/readme/footer-narrow-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/footer.svg">
-    <img src=".github/readme/footer-light.svg" width="100%" alt="claude-token-audit. MIT License.">
+    <img src=".github/readme/footer-light.svg" width="100%" alt="claude-token-audit. Made by Chosen Systems.">
   </picture>
+  </a>
 </p>
-<p align="center"><sub><a href="#top">Back to top</a></sub></p>
+<p align="center"><sub>MIT License &nbsp;·&nbsp; <a href="#top">Back to top</a></sub></p>

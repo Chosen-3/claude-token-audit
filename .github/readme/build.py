@@ -28,6 +28,9 @@ Design brief, with the source of each decision:
   Each panel is built at 1280 (desktop) and 640 (narrow, picked by the README's
   `<picture>` below 600 px) so its words stay readable on both.
 - No quotes. No product clip: report tools show their report as stills (docs/*.png).
+- Maker: the footer carries the Chosen Systems lockup as chosen-systems.net draws it: the red brush
+  character from the site's favicon.svg (BRUSH_D) and "Chosen Systems" in Newsreader italic 500,
+  optical size 60, tracking -0.02 em (the site's #wordmark). The licence moves to the line under it.
 
     py -m pip install fonttools brotli uharfbuzz pillow          (Python 3.10+)
     python .github/readme/build.py              # every panel in every variant, then the checks
@@ -74,7 +77,7 @@ STEPS = 6
 # Six steps hold 15 history blocks and 6 new-work blocks (21 in all). A start-up bar of 4.64
 # blocks makes the start-up share 6 x 4.64 / (6 x 4.64 + 21) = 57%, the first figure in STATS.
 START_BLOCKS = 4.64
-FOOT = "MIT License"
+MAKER_LEAD, MAKER = "Made by", "Chosen Systems"
 
 # ================================================================ 2. the look
 PALETTES = {
@@ -90,6 +93,7 @@ VARIANTS = [("", "dark", 1280), ("-light", "light", 1280),
 FAMILIES = {
     "Open Sans": "Open+Sans:ital,wdth,wght@0,75..100,300..800;1,75..100,300..800",
     "Cascadia Mono": "Cascadia+Mono:wght@200..700",
+    "Newsreader": "Newsreader:ital,opsz,wght@1,6..72,200..800",
 }
 FACES = {
     "head": ("Open Sans", "normal", {"wght": 700, "wdth": 100}),
@@ -98,8 +102,13 @@ FACES = {
     "body-b": ("Open Sans", "normal", {"wght": 600, "wdth": 100}),
     "label": ("Cascadia Mono", "normal", {"wght": 400}),
     "label-b": ("Cascadia Mono", "normal", {"wght": 700}),
+    "maker": ("Newsreader", "italic", {"wght": 500, "opsz": 60}),   # chosen-systems.net #wordmark
 }
 SUBSETS = {}
+
+# The red brush character from chosen-systems.net/favicon.svg, without its dark tile. Box: x 0..194, y -1..277.
+BRUSH_RED, BRUSH_BOX = "#c8281e", (0, -1, 194, 278)
+BRUSH_D = "M148.5 89.7Q156.5 89.7 158.8 93.1Q159.9 97.7 159.9 98.8Q158.8 100 154.8 105.1Q150.8 110.2 148.5 111.3Q146.3 112.4 142.9 115.3Q139.5 118.1 136.1 119.2Q132.7 120.4 123 129.4Q113.4 138.5 111.1 144.2L104.3 153.2Q100.9 160.1 95.8 168Q90.7 175.9 90.7 177.1Q90.7 179.3 93 179.3Q96.4 178.2 100.9 177.1Q106.6 174.8 114 170.3Q121.3 165.7 124.7 164.6Q125.9 163.5 125.9 156.6Q127 147.6 129.3 139.6Q131.5 131.7 136.1 129.4Q139.5 127.2 141.7 129.4Q146.3 130.6 147.4 130.6Q150.8 130.6 154.2 138.5Q155.4 145.3 156.5 147Q157.6 148.7 157.6 151.5Q157.6 154.4 156.5 156.6Q156.5 157.8 152 162.3Q147.4 166.9 146.3 168Q140.6 172.5 140 173.1Q139.5 173.7 140.6 184.4Q141.7 195.2 141.7 199.7V203.1L147.4 205.4Q155.4 209.9 155.4 213.3Q155.4 217.9 147.4 229.2Q144 233.8 141.7 237.7Q139.5 241.7 136.1 244Q127 251.9 128.1 254.2Q128.1 254.2 129.8 254.2Q131.5 254.2 138.3 253Q156.5 249.6 167.8 251.9Q170.1 253 171.8 253.6Q173.5 254.2 173.5 257.6Q174.6 259.8 172.4 262.1Q170.1 264.4 167.8 266.6Q157.6 271.2 154.2 272.3Q150.8 273.4 148.5 275.1Q146.3 276.9 145.1 275.1Q144 273.4 146.3 271.2Q148.5 268.9 148 268.3Q147.4 267.8 140 268.9Q132.7 270 125.9 270H117.9L113.4 267.8Q111.1 266.6 109.4 262.7Q107.7 258.7 108.9 251.9Q108.9 248.5 108.3 246.2Q107.7 244 104.3 244Q103.2 244 96.4 239.4Q89.6 234.9 89.6 232.6Q88.4 224.7 93 221.3Q98.7 214.5 112.3 209.9Q120.2 206.5 121.3 206Q122.5 205.4 122.5 204.3Q124.7 202 124.7 191.8V181.6L122.5 182.7Q120.2 182.7 111.1 185Q94.1 191.8 88.4 188.4Q85 187.3 82.2 182.2Q79.4 177.1 79.4 173.7Q81.6 160.1 111.1 129.4Q121.3 118.1 127 110.2Q131.5 104.5 132.7 103.4Q134.9 102.2 134.9 101.1Q134.9 100 132.7 100Q131.5 100 125.9 101.1Q96.4 112.4 88.4 118.1Q71.4 127.2 65.8 129.4Q49.9 141.9 36.3 145.3Q21.5 148.7 9.1 140.8Q5.7 138.5 2.8 135.7Q0 132.8 0 131.7Q0 131.7 0.6 131.7Q1.1 131.7 2.3 131.7Q3.4 131.7 4.5 131.7Q5.7 131.7 9.1 131.7Q17 132.8 22.1 132.3Q27.2 131.7 52.2 121.5Q82.8 112.4 120.2 97.7Q125.9 93.1 133.2 91.4Q140.6 89.7 148.5 89.7ZM138.3 137.4Q138.3 141.9 138.3 147.6Q138.3 153.2 138.9 153.8Q139.5 154.4 141.7 151Q144 148.7 145.1 148.1Q146.3 147.6 146.3 144.2Q146.3 138.5 143.4 136.8Q140.6 135.1 140 135.7Q139.5 136.2 138.3 137.4ZM124.7 214.5Q122.5 212.2 121.3 212.2Q117.9 213.3 108.3 216.8Q98.7 220.2 97.5 221.3Q94.1 223.6 96.4 225.8Q97.5 228.1 103.2 232.1Q108.9 236 111.1 236Q119.1 234.9 121.3 232.6Q122.5 230.4 123.6 223Q124.7 215.6 124.7 214.5ZM55.6 56.9Q56.7 59.1 55.6 62.5Q54.4 73.9 55.6 79.5Q56.7 81.8 60.1 82.9Q64.6 85.2 73.1 84.1Q81.6 82.9 102.1 75Q125.9 67.1 134.9 67.1Q137.2 67.1 137.8 67.1Q138.3 67.1 138.3 69.3Q138.3 70.5 137.2 71Q136.1 71.6 132.7 73.9Q129.3 75 124.2 78.4Q119.1 81.8 117.9 81.8Q117.9 81.8 108.9 85.2L98.7 89.7L93 92Q89.6 93.1 79.4 97.7Q68 98.8 56.7 95.4Q47.6 92 44.2 84.1Q42 80.7 42 72.7Q42 64.8 44.2 58Q46.5 51.2 47.1 48.9Q47.6 46.7 48.8 46.7Q49.9 46.7 52.7 50.6Q55.6 54.6 55.6 56.9ZM167.8 0.2Q184.8 -1 188.2 5.8Q193.9 12.6 182.6 25.1Q167.8 42.1 158.8 51.2Q156.5 53.5 148.5 59.7Q140.6 65.9 139.5 65.9Q138.3 65.9 140.6 61.4Q158.8 42.1 164.4 35.3Q164.4 31.9 170.7 22.8Q176.9 13.8 177.5 10.4Q178 7 176.9 5.8Q174.6 4.7 170.7 4.7Q166.7 4.7 163.3 7Q155.4 9.2 142.3 18.3Q129.3 27.4 128.1 30.8Q128.1 31.9 126.4 35.3Q124.7 38.7 124.7 42.1Q124.7 45.5 117.9 48.9Q110 52.3 104.3 46.7Q103.2 45.5 100.9 44.4Q98.7 43.3 95.3 39.3Q91.9 35.3 89.6 30.8Q88.4 27.4 88.4 20Q88.4 12.6 89.6 12.6Q90.7 12.6 94.7 14.3Q98.7 16 104.3 21.7Q110 27.4 111.1 27.4Q116.8 27.4 148.5 8.1Q158.8 0.2 167.8 0.2Z"
 
 # Set by use() for each variant.
 BG = SURFACE = LINE = HEAD = DIM = FAINT = ACCENT = ""
@@ -108,7 +117,7 @@ W, X, SUF, NARROW = 1280, 64, "", False
 
 def configure():
     """Refuse to build until sections 1 and 2 are filled in from the target repo."""
-    blank = [n for n in ("NAME", "HEADLINE", "TAGLINE", "PILE_HEAD", "FLOW_HEAD", "STAGES", "TRIMS", "FOOT",
+    blank = [n for n in ("NAME", "HEADLINE", "TAGLINE", "PILE_HEAD", "FLOW_HEAD", "STAGES", "TRIMS", "MAKER",
                          "FAMILIES", "FACES") if not globals()[n]]
     blank += [f"PALETTES[{p}][{k}]" for p, pal in PALETTES.items() for k, v in pal.items() if not v]
     if blank:
@@ -374,15 +383,40 @@ def flow():
     document(f"flow{SUF}.svg", round(h), alt, "".join(body))
 
 
+def maker(x, y, size, anchor="end"):
+    """"Made by", the brush character and "Chosen Systems", on a text baseline at y. Returns (svg, width)."""
+    lead = size * .64
+    bh = size * 1.5
+    bw = bh * BRUSH_BOX[2] / BRUSH_BOX[3]
+    g1, g2 = size * .42, size * .28
+    lw = face("body").width(MAKER_LEAD, lead)
+    nw = face("maker").width(MAKER, size, -.02 * size)
+    total = lw + g1 + bw + g2 + nw
+    x0 = x - total if anchor == "end" else x
+    k = bh / BRUSH_BOX[3]
+    top = y + size * .2 - bh
+    svg = (T("body", lead, MAKER_LEAD, x0, y, FAINT)[0]
+           + f'<path transform="translate({x0 + lw + g1:.1f} {top:.1f}) scale({k:.4f}) translate(0 {-BRUSH_BOX[1]})" '
+             f'd="{BRUSH_D}" fill="{BRUSH_RED}"/>'
+           + T("maker", size, MAKER, x0 + lw + g1 + bw + g2, y, HEAD, track=-.02)[0])
+    return svg, total
+
+
 def footer():
-    """A plain closing rule: the mark and the name, and the licence."""
-    s = {"name": 26 if NARROW else 20, "foot": 21 if NARROW else 16, "mark": 30 if NARROW else 24}
-    base = 70 if NARROW else 62
+    """A plain closing rule: the project's mark and name, and who made it."""
+    s = {"name": 26 if NARROW else 20, "maker": 30 if NARROW else 24, "mark": 30 if NARROW else 24}
+    base = 70 if NARROW else 64
     body = [f'<line x1="{X}" y1="12.5" x2="{W - X}" y2="12.5" stroke="{LINE}"/>',
             mark(X, base + 2, s["mark"]),
-            T("label-b", s["name"], NAME, X + s["mark"] * 1.75, base, HEAD)[0],
-            T("body", s["foot"], FOOT, W - X, base, FAINT, anchor="end")[0]]
-    document(f"footer{SUF}.svg", base + 34, f"{NAME}. {FOOT}.", "".join(body), card=False)
+            T("label-b", s["name"], NAME, X + s["mark"] * 1.75, base, HEAD)[0]]
+    if NARROW:
+        row2 = base + 66
+        body.append(maker(X, row2, s["maker"], anchor="start")[0])
+        h = row2 + 30
+    else:
+        body.append(maker(W - X, base, s["maker"])[0])
+        h = base + 36
+    document(f"footer{SUF}.svg", h, f"{NAME}. {MAKER_LEAD} {MAKER}.", "".join(body), card=False)
 
 
 PANELS = {
