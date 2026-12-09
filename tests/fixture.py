@@ -151,15 +151,15 @@ def build_routing(home: Path, with_routes: bool = True) -> Path:
     return claude
 
 
-DEMO_KINDS = [  # (weight, prompt, origin, tool uses added to the first call) for the demo's routing section
+DEMO_KINDS = [  # (weight, prompt, origin, tool uses added to the first call, routed) for the demo's routing section
     (30, 'Build a landing page for the spring sale with a pricing component', None,
-     [('Skill', {'skill': 'frontend-design'}), ('mcp__figma__get_design', {}), ('Skill', {'skill': 'writing-guidelines'})]),
-    (14, 'Research and compare three ways to cache our API responses', None, [('Agent', {'subagent_type': 'general-purpose'})]),
-    (10, 'Review my diff before I merge the billing change', None, [('Skill', {'skill': 'code-review'}), ('mcp__github__get_pr', {})]),
-    (20, 'Fix the failing date test in the reports module', None, [('mcp__github__get_issue', {}), ('Skill', {'skill': 'debugging'})]),
-    (8, '<command-name>/clear</command-name>', None, []),
-    (8, '<task-notification>nightly check</task-notification>', 'task-notification', []),
-    (10, 'Your deliverable is a FILE: summarise the week', None, []),
+     [('Skill', {'skill': 'frontend-design'}), ('mcp__figma__get_design', {}), ('Skill', {'skill': 'writing-guidelines'})], True),
+    (14, 'Research and compare three ways to cache our API responses', None, [('Agent', {'subagent_type': 'general-purpose'})], True),
+    (10, 'Review my diff before I merge the billing change', None, [('Skill', {'skill': 'code-review'}), ('mcp__github__get_pr', {})], True),
+    (20, 'Fix the failing date test in the reports module', None, [('mcp__github__get_issue', {}), ('Skill', {'skill': 'debugging'})], False),
+    (8, '<command-name>/clear</command-name>', None, [], False),
+    (8, '<task-notification>nightly check</task-notification>', 'task-notification', [], False),
+    (10, 'Your deliverable is a FILE: summarise the week', None, [], False),
 ]
 
 
@@ -177,7 +177,7 @@ def build_demo(home: Path, seed: int = 7, now: datetime = NOW) -> tuple[Path, Pa
     routes['routes'][0]['keep']['skills'].append('animating-with-gsap')  # kept, never used: shows in the report
     del routes['routes'][3]  # the demo has no deploy sessions
     _w(claude / 'hooks' / 'session-routes.json', json.dumps(routes))
-    prnd = random.Random(seed + 101)  # its own generator, so the token numbers stay the same as before routing
+    prnd = random.Random(seed + 101)  # its own generator, so routing leaves the rest of the demo's random draws alone
     totals = {}
     n = 0
     for d in range(30):
@@ -186,7 +186,10 @@ def build_demo(home: Path, seed: int = 7, now: datetime = NOW) -> tuple[Path, Pa
             proj = rnd.choice(['C--work-app', 'C--work-api', 'C--side-project'])
             model = rnd.choices([OPUS, SONNET, FABLE], [5, 4, 1])[0]
             ts = NOW - timedelta(days=d, hours=rnd.randint(0, 10))
+            _, text, origin, uses, routed = prnd.choices(DEMO_KINDS, [k[0] for k in DEMO_KINDS])[0]
             base = int(rnd.gauss(150_000 + (30 - d) * 600, 12_000))
+            if routed:
+                base = int(base * 0.9)  # a trimming router drops the listings a route does not keep
             ctx, lines = base, []
             for i in range(rnd.randint(3, 60)):
                 cw = base if i == 0 else (int(ctx * 0.95) if rnd.random() < 0.02 else rnd.randint(500, 6_000))
@@ -198,7 +201,6 @@ def build_demo(home: Path, seed: int = 7, now: datetime = NOW) -> tuple[Path, Pa
                                    out=rnd.randint(80, 1500), content=content))
                 ctx += rnd.randint(500, 5_000)
             sid = f'{n:04d}aaaa-0000-0000-0000-000000000000'
-            _, text, origin, uses = prnd.choices(DEMO_KINDS, [k[0] for k in DEMO_KINDS])[0]
             first = lines[0]['message']
             first['content'] = first['content'] + [{'type': 'tool_use', 'id': f'u{n}-{j}', 'name': nm, 'input': inp}
                                                    for j, (nm, inp) in enumerate(uses) if prnd.random() < 0.8]
