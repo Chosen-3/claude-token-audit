@@ -475,8 +475,8 @@ def find_routes(claude_dir: Path, routes_path: Path | None = None) -> Routes | N
 
 
 def _display_path(path: Path, claude_dir: Path) -> str:
-    """How outputs name a file: relative to the Claude folder, else with the home folder as ~, so the
-    report never carries the account name."""
+    """How outputs name a file: relative to the Claude folder, else with the home folder as ~, so this
+    path does not carry the account name. (Project folder names and the output path in the prompt can.)"""
     path = path.resolve()
     for base, label in ((claude_dir.resolve(), '<Claude folder>'), (Path.home().resolve(), '~')):
         try:
