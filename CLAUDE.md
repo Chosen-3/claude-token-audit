@@ -13,10 +13,11 @@ Also installable as a Claude Code plugin (`.claude-plugin/`, skill in `skills/to
 - `tests/fixture.py` builds fake Claude folders (`build_small` for exact counts, `build_routing` for the
   routing rules, `build_demo` for screenshots).
 - `.github/readme/` holds the README panels: `build.py` (this repo's words, palette and fonts) draws the SVGs
-  with `readme_kit.py`, the premium-readme kit copied unchanged.
+  with `readme_kit.py`, the premium-readme kit copied unchanged. Every panel comes in four files (light and
+  dark, full and phone width); `README.md` picks one with `<picture>`. Panels use the report's own palette.
 
 ## Rules
-- Python 3.9+, standard library only. No new runtime dependencies (playwright is only for `docs/make_screenshot.py`).
+- Python 3.9+, standard library only. No new runtime dependencies (playwright and pillow are only for `docs/make_screenshot.py`).
 - Outputs keep totals, model names and folder names only — never transcript text, never `env` values
   (`test_env_values_never_leave` enforces the second). First prompts are read in memory for routing and
   never written (`test_prompt_text_never_leaves`); the routes file is shown relative to the Claude folder.

@@ -1,7 +1,12 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src=".github/readme/hero.svg" width="100%" alt="claude-token-audit. See where your Claude Code tokens go and what to cut first. It reads the session logs already on your computer and ranks the changes that would save you the most tokens. Example of the ranked list: 1. Make Sonnet the default for helpers, one setting. 2. Shrink the start-up load, an hour. 3. Cut cache rebuilds, a habit. 4. Ask for shorter replies, five minutes.">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset=".github/readme/hero-narrow.svg">
+    <source media="(max-width: 600px)" srcset=".github/readme/hero-narrow-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero.svg">
+    <img src=".github/readme/hero-light.svg" width="100%" alt="claude-token-audit. See where your Claude Code tokens go and what to cut first. It reads the session logs already on your computer and ranks the changes that would save you the most tokens. Ranked changes from the demo report: 1. Make Sonnet the default for helpers, up to about $45 a month, one setting. 2. Shrink the start-up load, about 6% of all tokens per 10k cut, an hour. 3. Use Sonnet for routine work, about $41 a month if half moves, a habit. 7. Ask for shorter replies, about 1% to 4%, five minutes.">
+  </picture>
 </p>
 
 <h3 align="center">A local, read-only token audit for Claude Code that runs as a plugin or as one Python command</h3>
@@ -36,11 +41,18 @@ It only reads. Your Claude folder stays as it is, and nothing is sent anywhere.
 
 <a name="where-the-tokens-go"></a>
 
+Most advice about saving tokens goes after Claude’s replies. In real Claude Code use, replies are a small part of the cost.
+
 <p align="center">
-  <img src=".github/readme/pileup.svg" width="100%" alt="Where the tokens go. Claude re-reads everything on every step. Six steps are drawn: each one sends the start-up load again, then the conversation so far, then a little new work. One real month, about 78,000 calls: about 57% of all tokens were the start-up load, sent again with each step. About 14% of the cost was Claude’s replies, which most token-saving tips go after.">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset=".github/readme/pileup-narrow.svg">
+    <source media="(max-width: 600px)" srcset=".github/readme/pileup-narrow-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/pileup.svg">
+    <img src=".github/readme/pileup-light.svg" width="100%" alt="Where the tokens go. Claude re-reads everything on every step. Six steps are drawn: each one sends the start-up load again, then the conversation so far, then a little new work, which becomes part of the conversation the next step sends. One real month, about 78,000 calls: about 57% of all tokens were the start-up load, sent again with each step. About 14% of the cost was Claude’s replies, which most token-saving tips go after.">
+  </picture>
 </p>
 
-Most advice about saving tokens goes after Claude’s replies. In real Claude Code use, replies are a small part of the cost. Most of it comes from three quieter places.
+Most of the cost comes from three quieter places.
 
 - Each step sends the whole conversation again. Every tool call and every answer re-sends everything so far, and on a heavy setup that re-reading is well over 90% of all tokens.
 - The start-up load goes along every time. Tools, skills, plugins, MCP servers, `CLAUDE.md` and memory load before you type anything, often 100k to 200k tokens, and every call sends them again.
@@ -51,8 +63,19 @@ The audit measures all of this on your own computer and tells you which change i
 <a name="how-it-works"></a>
 
 <p align="center">
-  <img src=".github/readme/flow.svg" width="100%" alt="How it works. 1. Read (~/.claude): reads your session logs and the setup that loads before you type. Nothing leaves your computer. 2. Count (scan.py): counts model calls, the start-up load, helper agents, models, cache rebuilds and unused add-ons. 3. Route (routing.py): replays each session’s first prompt against your routes file and checks what the session used. 4. Price (ccusage): adds dollar figures at API list price when Node.js is installed. Leave it out with --no-ccusage. 5. Rank (report.py): sorts the changes by how much they save and writes REPORT.html, PROMPT.md and scan.json.">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset=".github/readme/flow-narrow.svg">
+    <source media="(max-width: 600px)" srcset=".github/readme/flow-narrow-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/flow.svg">
+    <img src=".github/readme/flow-light.svg" width="100%" alt="How it works. From your logs to a ranked list, in five steps: Read (~/.claude), your logs and setup, read only. Count (scan.py), calls, start-up load, agents and models. Route (routing.py), first prompts against your routes. Price (ccusage), dollar figures when Node.js is there; this step is optional. Rank (report.py), changes ranked by what they save.">
+  </picture>
 </p>
+
+1. It reads your session logs in `~/.claude` and the setup that loads before you type. Nothing leaves your computer.
+2. `scan.py` counts model calls, the start-up load, helper agents, models, cache rebuilds and unused add-ons.
+3. `routing.py` replays the first prompt of each session against your routes file and checks what the session used.
+4. `ccusage` adds dollar figures at API list price when Node.js is installed. `--no-ccusage` leaves this step out.
+5. `report.py` sorts the changes by how much they save and writes the files below.
 
 You get three files in `token-audit-out/`.
 
@@ -62,10 +85,21 @@ You get three files in `token-audit-out/`.
 | `PROMPT.md` | A prompt filled in with your own numbers. Paste it into Claude Code and it goes through the changes with you. It asks before each one and backs up every file first. |
 | `scan.json` | The raw totals, if you want to chart them yourself. |
 
+The ranked list puts the biggest saving first and says whether each figure was measured or estimated.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/report-trims-dark.png">
-    <img src="docs/report-trims.png" width="100%" alt="The ranked list of changes in the report, with how much each one saves and whether that figure is measured or estimated">
+    <img src="docs/report-trims.png" width="100%" alt="The ranked list of changes in the demo report, with how much each one saves, whether that figure is measured or estimated, and how much effort it takes">
+  </picture>
+</p>
+
+The prompt at the end of the report carries your own numbers. Run `/context` in Claude Code, then paste it in, and Claude goes through the changes with you.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/report-prompt-dark.png">
+    <img src="docs/report-prompt.png" width="100%" alt="The prompt section of the demo report: a short instruction to run /context first, then the prompt with the measured findings and the rules Claude follows while it makes the changes">
   </picture>
 </p>
 
@@ -278,12 +312,12 @@ Run `/context` in Claude Code. The report gives the measured total and `/context
 
 ```bash
 python -m unittest discover -s tests -t .   # 19 tests on made-up data
-python docs/make_screenshot.py              # the report screenshots (needs playwright)
+python docs/make_screenshot.py              # the report screenshots (needs playwright and pillow)
 python docs/make_icon.py                    # the plugin icon (needs playwright)
 python .github/readme/build.py              # the README graphics
 ```
 
-The graphics script needs `pip install fonttools brotli uharfbuzz pillow`.
+The graphics script needs `pip install fonttools brotli uharfbuzz pillow`. It draws each panel four times: light and dark, at full width and at phone width.
 
 ```text
 token_audit/scan.py      reads logs and config, returns totals
@@ -305,6 +339,11 @@ Issues and pull requests are welcome, especially new findings worth ranking and 
 <br>
 
 <p align="center">
-  <img src=".github/readme/footer.svg" width="100%" alt="claude-token-audit. MIT License.">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset=".github/readme/footer-narrow.svg">
+    <source media="(max-width: 600px)" srcset=".github/readme/footer-narrow-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/footer.svg">
+    <img src=".github/readme/footer-light.svg" width="100%" alt="claude-token-audit. MIT License.">
+  </picture>
 </p>
-<p align="center"><sub>MIT LICENSE &nbsp;·&nbsp; CLAUDE-TOKEN-AUDIT &nbsp;·&nbsp; <a href="#top">BACK TO TOP</a></sub></p>
+<p align="center"><sub><a href="#top">Back to top</a></sub></p>

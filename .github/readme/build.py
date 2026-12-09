@@ -4,76 +4,88 @@ readme_kit.py sits beside this file, copied unchanged from the skill. Everything
 these panels look like this project lives here.
 
 Design brief, with the source of each decision:
-- Palette: the report's own dark theme in token_audit/template.html
-  (`@media (prefers-color-scheme: dark)`): --surface #1a1a19 (BG), --panel #232321 (SURFACE),
-  --line #383835 (LINE), --text #f0efec (HEAD), --text-2 #c3c2b7 (DIM), --muted #9c9a92 (FAINT),
-  --bar #3987e5 (ACCENT, the one accent), --track #2c2c2a (TRACK).
+- Palette: the report's own tokens in token_audit/template.html. Light is its `:root`
+  (the report's default), dark is its `@media (prefers-color-scheme: dark)` block. Both are in
+  PALETTES below, token for token, and every panel is built in both.
 - Typefaces: the report sets text in "Segoe UI" and code in Consolas / "Cascadia Mono".
   Segoe UI is not on Google Fonts, so text uses Open Sans, the closest match there.
-  Cascadia Mono is on Google Fonts and is used as is.
+  Cascadia Mono is on Google Fonts and is used as is, only for file names, in their own case.
+  Labels are sentence case, as in the report: no tracked capitals, no numbered eyebrows.
 - Motif: the plugin icon (.claude-plugin/icon.png) is four descending bars, and the report is
-  bar charts plus a ranked list of trims. The panels draw bars. No photo, no hero image.
+  bar charts plus a ranked list. No photo, no hero image.
 - Voice: the report's plain English ("Where your Claude Code tokens go", "The short version").
 - Signature panel: pileup(). Every step re-sends the start-up load and the whole conversation,
-  which is the report's first finding ("Claude re-reads everything on every step").
-- Figures: only the ones README.md states for one real month (about 78,000 calls). Trim titles
-  and effort labels are copied from token_audit/report.py trims().
-- No quotes. No product clip: the report is a static page, and docs/*.png already show it.
+  which is the report's first finding ("Claude re-reads everything on every step"). Each step's
+  new work becomes part of the next step's history, and the blocks are sized so the start-up
+  share of the drawing equals the ~57% that STATS states.
+- Figures: only the ones README.md states for one real month (about 78,000 calls). The hero's
+  ranked rows are copied from the demo report that docs/report-trims.png shows
+  (tests/fixture.py build_demo, then token_audit/report.py trims()); keep the two in step.
+- Motion: text is drawn from the first frame, so a frozen or background tab still shows the
+  whole panel. The hero's mark grows once; the pileup is the one loop, and its loop starts from
+  the finished picture. Reduced motion shows the finished picture with nothing moving.
+- Widths: GitHub shows the README column at about 838 px on desktop and 324 px on a phone.
+  Each panel is built at 1280 (desktop) and 640 (narrow, picked by the README's
+  `<picture>` below 600 px) so its words stay readable on both.
+- No quotes. No product clip: report tools show their report as stills (docs/*.png).
 
     py -m pip install fonttools brotli uharfbuzz pillow          (Python 3.10+)
-    python .github/readme/build.py              # every panel, then the checks
+    python .github/readme/build.py              # every panel in every variant, then the checks
     python .github/readme/build.py hero         # only the named panels
 """
 
 import sys
 from pathlib import Path
 
-from readme_kit import T, Theme, d, document, eyebrow, face, label, para, run, runs, setup, toks
+from readme_kit import T, Theme, check, d, document, face, para, runs, setup, toks
 
 HERE = Path(__file__).resolve().parent
 
 # ================================================================ 1. the project
 NAME = "claude-token-audit"
-KIND = "Claude Code token audit"
 HEADLINE = "See where your Claude Code tokens go and *what to cut first*"
 TAGLINE = ("It reads the session logs already on your computer and ranks the changes "
            "that would save you the most tokens.")
+PILE_HEAD = "Claude re-reads everything *on every step*"
+FLOW_HEAD = "From your logs to *a ranked list*"
 FLOW_LABEL = "How it works"
+# (file or folder, stage, what it does in a few words, optional stage)
 STAGES = [
-    ("~/.claude", "Read",
-     "Reads your session logs and the setup that loads before you type. Nothing leaves your computer."),
-    ("scan.py", "Count",
-     "Counts model calls, the start-up load, helper agents, models, cache rebuilds and unused add-ons."),
-    ("routing.py", "Route",
-     "Replays each session’s first prompt against your routes file and checks what the session used."),
-    ("ccusage", "Price",
-     "Adds dollar figures at API list price when Node.js is installed. Leave it out with --no-ccusage."),
-    ("report.py", "Rank",
-     "Sorts the changes by how much they save and writes REPORT.html, PROMPT.md and scan.json."),
+    ("~/.claude", "Read", "Your logs and setup, read only", False),
+    ("scan.py", "Count", "Calls, start-up load, agents and models", False),
+    ("routing.py", "Route", "First prompts against your routes", False),
+    ("ccusage", "Price", "Dollar figures, when Node.js is there", True),
+    ("report.py", "Rank", "Changes ranked by what they save", False),
 ]
-# trims() in token_audit/report.py: (title, effort). The bar lengths are illustrative.
+# The demo report's ranked list (docs/report-trims.png): (rank, title, size, effort).
+TRIMS_TITLE, TRIMS_NOTE = "Ranked changes", "Demo report"
 TRIMS = [
-    ("Make Sonnet the default for helpers", "one setting"),
-    ("Shrink the start-up load", "an hour"),
-    ("Cut cache rebuilds", "a habit"),
-    ("Ask for shorter replies", "five minutes"),
+    (1, "Make Sonnet the default for helpers", "up to about $45 a month", "one setting"),
+    (2, "Shrink the start-up load", "about 6% of all tokens per 10k cut", "an hour"),
+    (3, "Use Sonnet for routine work", "about $41 a month if half moves", "a habit"),
+    (7, "Ask for shorter replies", "about 1% to 4%", "five minutes"),
 ]
 ICON_BARS = [1, .70, .40, .19]          # bar heights in .claude-plugin/icon.png: 470, 330, 190, 90 px
 ICON_ALPHA = [1, .82, .66, .5]          # the icon's bars fade the same way
-MONTH = "One real month, ~78,000 calls"  # README.md, "What usually helps most"
+MONTH = "One real month, about 78,000 calls"  # README.md, "What usually helps most"
 STATS = [("~57%", "of all tokens were the start-up load, sent again with each step."),
          ("~14%", "of the cost was Claude’s replies, which most token-saving tips go after.")]
+STEPS = 6
+# Six steps hold 15 history blocks and 6 new-work blocks (21 in all). A start-up bar of 4.64
+# blocks makes the start-up share 6 x 4.64 / (6 x 4.64 + 21) = 57%, the first figure in STATS.
+START_BLOCKS = 4.64
 FOOT = "MIT License"
 
 # ================================================================ 2. the look
-BG = "#1a1a19"
-SURFACE = "#232321"
-LINE = "#383835"
-HEAD = "#f0efec"
-DIM = "#c3c2b7"
-FAINT = "#9c9a92"
-ACCENT = "#3987e5"
-TRACK = "#2c2c2a"
+PALETTES = {
+    "dark": {"BG": "#1a1a19", "SURFACE": "#232321", "LINE": "#383835", "HEAD": "#f0efec",
+             "DIM": "#c3c2b7", "FAINT": "#9c9a92", "ACCENT": "#3987e5"},
+    "light": {"BG": "#fcfcfb", "SURFACE": "#f4f3f0", "LINE": "#e2e0da", "HEAD": "#0b0b0b",
+              "DIM": "#52514e", "FAINT": "#75736e", "ACCENT": "#2a78d6"},
+}
+# (file suffix, palette, width). The README's <picture> picks one per theme and width.
+VARIANTS = [("", "dark", 1280), ("-light", "light", 1280),
+            ("-narrow", "dark", 640), ("-narrow-light", "light", 640)]
 
 FAMILIES = {
     "Open Sans": "Open+Sans:ital,wdth,wght@0,75..100,300..800;1,75..100,300..800",
@@ -89,193 +101,288 @@ FACES = {
 }
 SUBSETS = {}
 
-W = 1280
-X = 64
+# Set by use() for each variant.
+BG = SURFACE = LINE = HEAD = DIM = FAINT = ACCENT = ""
+W, X, SUF, NARROW = 1280, 64, "", False
 
 
 def configure():
     """Refuse to build until sections 1 and 2 are filled in from the target repo."""
-    blank = [n for n in ("NAME", "KIND", "HEADLINE", "TAGLINE", "FLOW_LABEL", "STAGES", "FOOT",
-                         "BG", "SURFACE", "LINE", "HEAD", "DIM", "FAINT", "ACCENT", "FAMILIES", "FACES")
-             if not globals()[n]]
+    blank = [n for n in ("NAME", "HEADLINE", "TAGLINE", "PILE_HEAD", "FLOW_HEAD", "STAGES", "TRIMS", "FOOT",
+                         "FAMILIES", "FACES") if not globals()[n]]
+    blank += [f"PALETTES[{p}][{k}]" for p, pal in PALETTES.items() for k, v in pal.items() if not v]
     if blank:
         raise SystemExit("build.py is not filled in yet: " + ", ".join(blank) + ".")
     if not 3 <= len(STAGES) <= 6:
         raise SystemExit(f"STAGES has {len(STAGES)} entries; the flow panel takes 3 to 6.")
-    setup(HERE, Theme(bg=BG, line=LINE, head=HEAD, dim=DIM, faint=FAINT, accent=ACCENT, width=W),
-          FACES, FAMILIES, SUBSETS)
+    history, new = STEPS * (STEPS - 1) / 2, STEPS      # blocks over all steps: 0+1+...+5 history, one new each
+    share = STEPS * START_BLOCKS / (STEPS * START_BLOCKS + history + new)
+    stated = int(STATS[0][0].strip("~%"))
+    if round(share * 100) != stated:
+        raise SystemExit(f"pileup draws a {share:.1%} start-up share but STATS says ~{stated}%; fix START_BLOCKS.")
+
+
+def use(suffix, palette, width):
+    """Bind the globals and the kit to one variant."""
+    global W, X, SUF, NARROW
+    globals().update(PALETTES[palette])
+    W, SUF, NARROW = width, suffix, width < 900
+    X = 40 if NARROW else 64
+    setup(HERE, Theme(bg=BG, line=LINE, head=HEAD, dim=DIM, faint=FAINT, accent=ACCENT, width=W,
+                      radius=16 if NARROW else 20), FACES, FAMILIES, SUBSETS)
 
 
 def plain(text):
     return text.replace("*", "")
 
 
-def mono(text, x, y, fill, size=13.0, anchor="start", key="label"):
-    """Mono text kept in its own case (paths and file names), at the same 1.18x as label()."""
-    return T(key, size * 1.18, text, x, y, fill, anchor=anchor)[0]
+def fit(key, size, text, maxw, where):
+    """Stop the build when a line would run past its box."""
+    w = face(key).width(text, size)
+    if w > maxw:
+        raise SystemExit(f"{where}{SUF}: {text!r} is {w:.0f} px wide at {size}px, over its {maxw:.0f} px box.")
+    return w
 
 
-def mark(x, y, h, fill=ACCENT):
+def head_lines(text, size, maxw):
+    """Split a headline with *emphasis* into lines of (face, word, fill) runs."""
+    out, cur, w = [], [], 0.0
+    for key, word, fill in toks(text):
+        ww = face(key).width(word + " ", size)
+        if cur and w + ww > maxw:
+            out.append(cur)
+            cur, w = [], 0.0
+        cur.append((key, word + " ", fill))
+        w += ww
+    return out + [cur]
+
+
+def headline(text, size, x, y, maxw, lh=1.12):
+    """Static headline (drawn from the first frame). Returns (svg, baseline of the last line)."""
+    lines = head_lines(text, size, maxw)
+    svg = "".join(runs(parts, size, x, y + i * size * lh)[0] for i, parts in enumerate(lines))
+    return svg, y + (len(lines) - 1) * size * lh
+
+
+def mark(x, y, h, fill=None, grow=False):
     """The plugin icon's four descending bars, bottom-aligned at y."""
     bw, gap = h * .26, h * .12
     out = []
     for i, (frac, alpha) in enumerate(zip(ICON_BARS, ICON_ALPHA, strict=True)):
         bh = h * frac
-        out.append(f'<rect x="{x + i * (bw + gap):.1f}" y="{y - bh:.1f}" width="{bw:.1f}" height="{bh:.1f}" '
-                   f'rx="{bw * .2:.1f}" fill="{fill}" fill-opacity="{alpha}"/>')
+        cls = f' class="barup" {d(.15 + i * .1)}' if grow else ""
+        out.append(f'<rect{cls} x="{x + i * (bw + gap):.1f}" y="{y - bh:.1f}" width="{bw:.1f}" height="{bh:.1f}" '
+                   f'rx="{bw * .2:.1f}" fill="{fill or ACCENT}" fill-opacity="{alpha}"/>')
     return "".join(out)
+
+
+BAR_UP = (".barup{transform-box:fill-box;transform-origin:50% 100%;"
+          "animation:growy .8s cubic-bezier(.2,.75,.15,1) both}")
 
 
 # ================================================================ 3. panels
 def hero():
-    """Left: name, headline, tagline. Right: the report's ranked trims, drawn as the icon's bars."""
-    split = 724
-    colw = split - X - 36
+    """Name, headline and tagline, then the demo report's ranked list as a card (beside or below)."""
+    s = {"name": 24 if NARROW else 20, "head": 46 if NARROW else 64, "tag": 22 if NARROW else 21,
+         "tag_lh": 33 if NARROW else 32, "card_t": 20 if NARROW else 16, "row_t": 22 if NARROW else 18,
+         "row_s": 20 if NARROW else 15, "num": 20 if NARROW else 15, "row_gap": 30 if NARROW else 25}
+    colw = W - 2 * X if NARROW else 724 - X - 36
+    body = [mark(X, 96, 34 if NARROW else 30, grow=True),
+            T("label-b", s["name"], NAME, X + (62 if NARROW else 56), 94, HEAD)[0]]
+    head, last = headline(HEADLINE, s["head"], X, 140 + s["head"], colw)
+    body.append(head)
+    tag, n = para("body", s["tag"], TAGLINE, X, last + (54 if NARROW else 60), colw, s["tag_lh"], DIM)
+    body.append(tag)
+    text_bottom = last + (54 if NARROW else 60) + (n - 1) * s["tag_lh"]
 
-    def lines_at(size):
-        out, cur, w = [], [], 0.0
-        for key, word, fill in toks(HEADLINE):
-            ww = face(key).width(word + " ", size)
-            if cur and w + ww > colw:
-                out.append(cur)
-                cur, w = [], 0.0
-            cur.append((key, word + " ", fill))
-            w += ww
-        return out + [cur]
+    # the ranked-changes card
+    row_h = s["row_t"] + s["row_gap"] + s["row_s"] + (34 if NARROW else 30)
+    if NARROW:
+        cx0, cx1, cy0 = X, W - X, text_bottom + 56
+        ch = 72 + len(TRIMS) * row_h + 12
+        h = cy0 + ch + 40
+    else:
+        h = round(text_bottom + 72)
+        cx0, cx1, cy0 = 732, W - X, 64
+        ch = h - 2 * cy0
+    pad = 24 if NARROW else 28
+    body.append(f'<rect x="{cx0}" y="{cy0}" width="{cx1 - cx0}" height="{ch}" rx="16" fill="{SURFACE}" stroke="{LINE}"/>')
+    body.append(T("body-b", s["card_t"], TRIMS_TITLE, cx0 + pad, cy0 + 44, DIM)[0])
+    body.append(T("body", s["card_t"] - 1, TRIMS_NOTE, cx1 - pad, cy0 + 44, FAINT, anchor="end")[0])
+    body.append(f'<line x1="{cx0 + pad}" y1="{cy0 + 64.5}" x2="{cx1 - pad}" y2="{cy0 + 64.5}" stroke="{LINE}"/>')
+    rows_top, rows_h = cy0 + 64, ch - 64
+    pitch = rows_h / len(TRIMS)
+    nx, tx = cx0 + pad, cx0 + pad + (44 if NARROW else 36)
+    inner = cx1 - pad - tx
+    for i, (rank, title, size, effort) in enumerate(TRIMS):
+        y = rows_top + i * pitch + (pitch - s["row_gap"] - s["row_t"] * .2) / 2 + s["row_t"] * .4
+        fit("body-b", s["row_t"], title, inner, "hero title")
+        ew = fit("body", s["row_s"], effort, inner, "hero effort")
+        fit("body", s["row_s"], size, inner - ew - 20, "hero size")
+        body.append(T("label-b", s["num"], str(rank), nx, y, ACCENT)[0])
+        body.append(T("body-b", s["row_t"], title, tx, y, HEAD)[0])
+        body.append(T("body", s["row_s"], size, tx, y + s["row_gap"], DIM)[0])
+        body.append(T("body", s["row_s"], effort, cx1 - pad, y + s["row_gap"], FAINT, anchor="end")[0])
+        if i < len(TRIMS) - 1:
+            ly = rows_top + (i + 1) * pitch + .5
+            body.append(f'<line x1="{tx}" y1="{ly:.1f}" x2="{cx1 - pad}" y2="{ly:.1f}" stroke="{LINE}" stroke-opacity=".6"/>')
 
-    size = 64
-    while len(lines_at(size)) > 3 and size > 40:
-        size -= 2
-    lines = lines_at(size)
-    lh = size * 1.12
-    base = [168 + size + i * lh for i in range(len(lines))]
-
-    body, defs = [], []
-    name = T("label-b", 17 * 1.18, NAME, X + 56, 92, HEAD)[0]
-    body.append(f'<g class="fade" {d(.15)}>{mark(X, 94, 30)}{name}{label(KIND, X + 2, 134, size=11)[0]}</g>')
-    for i, (parts, y) in enumerate(zip(lines, base, strict=True)):
-        defs.append(f'<clipPath id="ln{i}"><rect x="0" y="{y - size:.0f}" width="{split}" height="{size * 1.3:.0f}"/></clipPath>')
-        body.append(f'<g clip-path="url(#ln{i})"><g class="rise" {d(.4 + i * .13)}>{runs(parts, size, X, y)[0]}</g></g>')
-    ty = base[-1] + 64
-    tag, n = para("body", 21, TAGLINE, X, ty, colw, 32, DIM)
-    body.append(f'<g class="up" {d(1.1)}>{tag}</g>')
-    h = round(ty + (n - 1) * 32 + 72)
-
-    # the ranked-trims card
-    cx0, cx1, cy0 = split + 8, W - X, 64
-    cw, ch = cx1 - cx0, h - 2 * cy0
-    card = [f'<rect x="{cx0}" y="{cy0}" width="{cw}" height="{ch}" rx="16" fill="{SURFACE}" stroke="{LINE}"/>',
-            label("Ranked trims", cx0 + 28, cy0 + 46, size=11)[0],
-            label("Example", cx1 - 28, cy0 + 46, size=10, anchor="end", fill=ACCENT)[0],
-            f'<line x1="{cx0 + 28}" y1="{cy0 + 66.5}" x2="{cx1 - 28}" y2="{cy0 + 66.5}" stroke="{LINE}"/>']
-    body.append(f'<g class="up" {d(.6)}>{"".join(card)}</g>')
-    top = cy0 + 104
-    pitch = (ch - 104 - 60) / (len(TRIMS) - 1)       # last bar ends ~32 px above the card's bottom edge
-    bx, bw = cx0 + 28, cw - 56 - 128                 # the effort label sits right of the bar
-    for i, ((title, effort), frac, alpha) in enumerate(zip(TRIMS, ICON_BARS, ICON_ALPHA, strict=True)):
-        y = top + i * pitch
-        row = (T("label-b", 13 * 1.18, f"{i + 1:02d}", bx, y, ACCENT)[0]
-               + T("body-b", 17, title, bx + 40, y, HEAD)[0]
-               + label(effort, cx1 - 28, y + 27, size=9.5, anchor="end")[0])
-        body.append(f'<g class="up" {d(.8 + i * .12)}>{row}</g>')
-        body.append(f'<rect x="{bx}" y="{y + 18}" width="{bw}" height="10" rx="5" fill="{TRACK}"/>')
-        body.append(f'<rect class="grow" {d(1.1 + i * .15)} x="{bx}" y="{y + 18}" width="{bw * frac:.1f}" height="10" '
-                    f'rx="5" fill="{ACCENT}" fill-opacity="{alpha}"/>')
-
-    alt = (f"{NAME}. {plain(HEADLINE)}. {TAGLINE} Example of the ranked trims: "
-           + "; ".join(f"{i + 1}. {t} ({e})" for i, (t, e) in enumerate(TRIMS)) + ".")
-    document("hero.svg", h, alt, "".join(body), "", "".join(defs))
+    alt = (f"{NAME}. {plain(HEADLINE)}. {TAGLINE} {TRIMS_TITLE}, from the demo report: "
+           + "; ".join(f"{r}. {t}, {sz}, {e}" for r, t, sz, e in TRIMS) + ".")
+    document(f"hero{SUF}.svg", round(h), alt, "".join(body), BAR_UP)
 
 
 def pileup():
     """Signature panel: each step re-sends the start-up load and the whole conversation so far."""
-    steps, pitch, bh = 6, 46, 24
-    top, lx, bx = 222, X, X + 104
-    start, grow, new = 168, 76, 26
-    seg_gap = 3
-    body = [eyebrow("01", "Where the tokens go", X, 84)]
-    words = toks("Claude re-reads everything *on every step*")
-    head, _ = runs([(k, w + (" " if i < len(words) - 1 else ""), f) for i, (k, w, f) in enumerate(words)], 44, X, 154)
-    body.append(f'<g class="up" {d(.25)}>{head}</g>')
-    for i in range(steps):
+    s = {"head": 40 if NARROW else 44, "step": 20 if NARROW else 15, "legend": 20 if NARROW else 16,
+         "month": 20 if NARROW else 15, "num": 56 if NARROW else 60, "blurb": 21 if NARROW else 17,
+         "blurb_lh": 30 if NARROW else 26}
+    head, last = headline(PILE_HEAD, s["head"], X, 64 + s["head"], W - 2 * X)
+    body = [head]
+    top = last + (56 if NARROW else 60)
+    lw = 96 if NARROW else 84
+    bx = X + lw
+    span = (W - 2 * X - lw) if NARROW else (808 - 56 - bx)
+    gap = 3
+    u = span / (START_BLOCKS + STEPS)
+    pitch, bh = (52, 30) if NARROW else (46, 24)
+    cycle, hold, fade, first, every = 10, 30, 4, 38, 6
+    css = [BAR_UP]
+    for i in range(STEPS):
         y = top + i * pitch
-        conv = i * grow
-        parts = [f'<rect x="{bx}" y="{y}" width="{start}" height="{bh}" rx="4" fill="{ACCENT}"/>']
-        x = bx + start + seg_gap
-        if conv:
-            parts.append(f'<rect x="{x}" y="{y}" width="{conv - seg_gap}" height="{bh}" rx="4" fill="{FAINT}" fill-opacity=".42"/>')
-            x += conv
-        parts.append(f'<rect x="{x}" y="{y}" width="{new}" height="{bh}" rx="4" fill="{HEAD}"/>')
-        body.append(f'<g class="fade" {d(.5 + i * .16)}>{label(f"Step {i + 1}", lx, y + 18, size=10.5)[0]}</g>')
-        body.append(f'<g class="grow" {d(.55 + i * .16)}>{"".join(parts)}</g>')
-    ly = top + steps * pitch + 36
-    x = bx
-    legend = []
-    for fill, op, text in ((ACCENT, 1, "Start-up load"), (FAINT, .42, "Conversation so far"), (HEAD, 1, "New work")):
-        legend.append(f'<rect x="{x}" y="{ly - 13}" width="16" height="16" rx="3" fill="{fill}" fill-opacity="{op}"/>')
-        svg, _, w = T("body", 16, text, x + 26, ly, DIM)
-        legend.append(svg)
-        x += 26 + w + 36
-    body.append(f'<g class="fade" {d(1.6)}>{"".join(legend)}</g>')
+        parts = [f'<rect x="{bx}" y="{y}" width="{u * START_BLOCKS - gap:.1f}" height="{bh}" rx="4" fill="{ACCENT}"/>']
+        x0 = bx + u * START_BLOCKS
+        for j in range(i):                                    # history: every earlier step's new work
+            parts.append(f'<rect x="{x0 + j * u:.1f}" y="{y}" width="{u - gap:.1f}" height="{bh}" rx="4" '
+                         f'fill="{FAINT}" fill-opacity=".45"/>')
+        parts.append(f'<rect x="{x0 + i * u:.1f}" y="{y}" width="{u - gap:.1f}" height="{bh}" rx="4" fill="{HEAD}"/>')
+        on = first + i * every
+        css.append(f"@keyframes s{i}{{0%,{hold}%{{opacity:1;transform:none}}"
+                   f"{hold + fade}%,{on}%{{opacity:0;transform:translateX(-12px)}}"
+                   f"{on + 3}%,100%{{opacity:1;transform:none}}}}"
+                   f".s{i}{{animation:s{i} {cycle}s cubic-bezier(.2,.7,.2,1) infinite}}")
+        body.append(T("body", s["step"], f"Step {i + 1}", X, y + bh * .5 + s["step"] * .36, FAINT)[0])
+        body.append(f'<g class="s{i}">{"".join(parts)}</g>')
+    ly = top + STEPS * pitch + (38 if NARROW else 34)
+    legend, x, row = [], bx if not NARROW else X, 0
+    for fill, op, text in ((ACCENT, 1, "Start-up load"), (FAINT, .45, "Conversation so far"), (HEAD, 1, "New work")):
+        tw = face("body").width(text, s["legend"])
+        if NARROW and x + 26 + tw > W - X:
+            x, row = X, row + 1
+        yy = ly + row * (s["legend"] + 16)
+        sw = s["legend"]
+        legend.append(f'<rect x="{x}" y="{yy - sw * .8:.1f}" width="{sw}" height="{sw}" rx="3" fill="{fill}" fill-opacity="{op}"/>')
+        legend.append(T("body", s["legend"], text, x + sw + 10, yy, DIM)[0])
+        x += sw + 10 + tw + 36
+    body.extend(legend)
+    legend_bottom = ly + row * (s["legend"] + 16)
 
-    rx0 = 848
-    body.append(f'<line x1="{rx0 - 40}.5" y1="{top - 6}" x2="{rx0 - 40}.5" y2="{ly + 6}" stroke="{LINE}" class="fade" {d(.8)}/>')
-    body.append(f'<g class="fade" {d(.9)}>{label(MONTH, rx0, top + 12, size=10.5)[0]}</g>')
-    sy = top + 92
-    for i, (num, text) in enumerate(STATS):
-        fill = ACCENT if i == 0 else HEAD
-        stat = T("head", 60, num, rx0, sy, fill)[0]
-        blurb, n = para("body", 17, text, rx0, sy + 38, W - X - rx0, 26, DIM)
-        body.append(f'<g class="up" {d(1.1 + i * .25)}>{stat}{blurb}</g>')
-        sy += 38 + n * 26 + 78
-    h = max(ly, sy - 78) + 56
+    if NARROW:
+        sy0 = legend_bottom + 64
+        body.append(f'<line x1="{X}" y1="{sy0 - 26.5}" x2="{W - X}" y2="{sy0 - 26.5}" stroke="{LINE}"/>')
+        body.append(T("body", s["month"], MONTH, X, sy0 + 8, FAINT)[0])
+        colw = (W - 2 * X - 32) / 2
+        bottom = 0
+        for i, (num, text) in enumerate(STATS):
+            x = X + i * (colw + 32)
+            sy = sy0 + 8 + 70
+            body.append(T("head", s["num"], num, x, sy, ACCENT if i == 0 else HEAD)[0])
+            blurb, n = para("body", s["blurb"], text, x, sy + 40, colw, s["blurb_lh"], DIM)
+            body.append(blurb)
+            bottom = max(bottom, sy + 40 + (n - 1) * s["blurb_lh"])
+        h = bottom + 48
+    else:
+        rx0 = 848
+        body.append(f'<line x1="{rx0 - 40}.5" y1="{top - 6}" x2="{rx0 - 40}.5" y2="{legend_bottom + 6}" stroke="{LINE}"/>')
+        body.append(T("body", s["month"], MONTH, rx0, top + 12, FAINT)[0])
+        sy = top + 92
+        for i, (num, text) in enumerate(STATS):
+            body.append(T("head", s["num"], num, rx0, sy, ACCENT if i == 0 else HEAD)[0])
+            blurb, n = para("body", s["blurb"], text, rx0, sy + 38, W - X - rx0, s["blurb_lh"], DIM)
+            body.append(blurb)
+            sy += 38 + n * s["blurb_lh"] + 78
+        h = max(legend_bottom, sy - 78) + 56
 
-    alt = ("Where the tokens go. Claude re-reads everything on every step. Diagram: six steps, each one sending the "
-           "start-up load and the conversation so far again, plus a little new work, so every bar is longer than the "
-           f"last. {MONTH}: " + " ".join(f"{num} {text}" for num, text in STATS))
-    document("pileup.svg", round(h), alt, "".join(body))
+    alt = ("Where the tokens go. Claude re-reads everything on every step. Diagram: six steps. Each one sends the "
+           "start-up load again, then the conversation so far, then a little new work, and that new work becomes part "
+           f"of the conversation the next step sends, so every bar is longer than the last. {MONTH}: "
+           + " ".join(f"{num} {text}" for num, text in STATS))
+    document(f"pileup{SUF}.svg", round(h), alt, "".join(body), "".join(css))
+
+
+def arrow(x0, y0, x1, y1):
+    """A plain arrow from (x0, y0) to (x1, y1), horizontal or vertical."""
+    if y0 == y1:
+        head = f"M{x1 - 7} {y1 - 5}L{x1} {y1}L{x1 - 7} {y1 + 5}"
+    else:
+        head = f"M{x1 - 5} {y1 - 7}L{x1} {y1}L{x1 + 5} {y1 - 7}"
+    return (f'<path d="M{x0} {y0}L{x1} {y1}{head}" fill="none" stroke="{FAINT}" stroke-width="1.6" '
+            'stroke-linecap="round" stroke-linejoin="round"/>')
 
 
 def flow():
-    """The real pipeline as a row of cards on a rail, with a pulse travelling stage to stage."""
-    n, gap, top = len(STAGES), 16, 136
-    cw = (W - 2 * X - gap * (n - 1)) / n
-    tsize = 30
-    blurbs = [para("body", 16.5, blurb, 0, 0, cw - 48, 25, DIM) for _, _, blurb in STAGES]
-    ch = 150 + max(lines for _, lines in blurbs) * 25
-    rail_y = top + ch + 44
-    span = W - 2 * X
-    css = [".pulse{animation:pulse 8s linear 1.2s infinite}"
-           f"@keyframes pulse{{from{{transform:translateX(0)}}to{{transform:translateX({span}px)}}}}"
-           "@media (prefers-reduced-motion:reduce){.pulse{display:none}}"]
-    body = [eyebrow("02", FLOW_LABEL, X, 84),
-            f'<line class="grow" {d(.4)} x1="{X}" y1="{rail_y}" x2="{W - X}" y2="{rail_y}" stroke="{LINE}"/>']
-    for i, (tag, title, _) in enumerate(STAGES):
-        x = X + i * (cw + gap)
-        cx, dl = x + cw / 2, .4 + i * .14
-        at = (cx - X) / span * 100
-        css.append(f"@keyframes lit{i}{{0%,{max(at - 6, 0):.1f}%{{opacity:0}}{at:.1f}%{{opacity:1}}"
-                   f"{min(at + 16, 99):.1f}%,100%{{opacity:0}}}}.lit{i}{{animation:lit{i} 8s linear 1.2s infinite;opacity:0}}")
-        card = [f'<rect x="{x:.1f}" y="{top}" width="{cw:.1f}" height="{ch}" rx="14" fill="{SURFACE}" stroke="{LINE}"/>',
-                f'<rect class="lit{i}" x="{x:.1f}" y="{top}" width="{cw:.1f}" height="{ch}" rx="14" fill="{ACCENT}" '
-                f'fill-opacity=".07" stroke="{ACCENT}" stroke-opacity=".8"/>',
-                T("label-b", 14, f"{i + 1:02d}", x + 24, top + 44, ACCENT, track=.1)[0],
-                mono(tag, x + cw - 24, top + 44, FAINT, size=11.5, anchor="end"),
-                T("head", tsize, title, x + 24, top + 100, HEAD)[0],
-                f'<g transform="translate({x + 24:.1f} {top + 136})">{blurbs[i][0]}</g>']
-        body.append(f'<g class="up" {d(dl)}>{"".join(card)}</g>')
-        body.append(f'<circle cx="{cx:.1f}" cy="{rail_y}" r="4" fill="{BG}" stroke="{DIM}" stroke-width="1.5" class="fade" {d(dl)}/>')
-    body.append(f'<g class="pulse"><circle cx="{X}" cy="{rail_y}" r="14" fill="{ACCENT}" opacity=".18"/>'
-                f'<circle cx="{X}" cy="{rail_y}" r="4.5" fill="{ACCENT}"/></g>')
-    alt = f"{FLOW_LABEL}: " + "; ".join(f"{i + 1}. {title} ({tag}): {blurb}" for i, (tag, title, blurb) in enumerate(STAGES))
-    document("flow.svg", rail_y + 56, alt, "".join(body), "\n".join(css))
+    """The real pipeline: one card per stage, arrows between them; the optional stage is dashed."""
+    s = {"head": 40 if NARROW else 44, "tag": 19 if NARROW else 15, "title": 34 if NARROW else 30,
+         "line": 21 if NARROW else 17, "line_lh": 29 if NARROW else 24}
+    head, last = headline(FLOW_HEAD, s["head"], X, 64 + s["head"], W - 2 * X)
+    body = [head]
+    top = last + (48 if NARROW else 56)
+    n = len(STAGES)
+
+    def card(x, y, w, h, optional):
+        dash = ' stroke-dasharray="7 6"' if optional else ""
+        return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="14" fill="{SURFACE}" stroke="{LINE}"{dash}/>'
+
+    if NARROW:
+        cw, gap = W - 2 * X, 40
+        lines = [para("body", s["line"], line, 0, 0, cw - 48, s["line_lh"], DIM) for _, _, line, _ in STAGES]
+        y = top
+        for i, ((tag, title, _, optional), (svg, nl)) in enumerate(zip(STAGES, lines, strict=True)):
+            ch = 92 + nl * s["line_lh"]
+            body.append(card(X, y, cw, ch, optional))
+            body.append(T("head", s["title"], title, X + 24, y + 50, HEAD)[0])
+            body.append(T("label", s["tag"], tag, W - X - 24, y + 46, FAINT, anchor="end")[0])
+            body.append(f'<g transform="translate({X + 24} {y + 86})">{svg}</g>')
+            y += ch
+            if i < n - 1:
+                body.append(arrow(W / 2, y + 8, W / 2, y + gap - 8))
+                y += gap
+        h = y + 44
+    else:
+        gap = 36
+        cw = (W - 2 * X - gap * (n - 1)) / n
+        lines = [para("body", s["line"], line, 0, 0, cw - 44, s["line_lh"], DIM) for _, _, line, _ in STAGES]
+        for _, _, line, _ in STAGES:
+            for word in line.split():
+                fit("body", s["line"], word, cw - 44, "flow line")
+        ch = 124 + max(nl for _, nl in lines) * s["line_lh"]
+        for i, ((tag, title, _, optional), (svg, _)) in enumerate(zip(STAGES, lines, strict=True)):
+            x = X + i * (cw + gap)
+            fit("label", s["tag"], tag, cw - 44, "flow tag")
+            body.append(card(x, top, cw, ch, optional))
+            body.append(T("label", s["tag"], tag, x + 22, top + 40, FAINT)[0])
+            body.append(T("head", s["title"], title, x + 22, top + 88, HEAD)[0])
+            body.append(f'<g transform="translate({x + 22:.1f} {top + 124})">{svg}</g>')
+            if i < n - 1:
+                ay = top + ch / 2
+                body.append(arrow(round(x + cw + 9, 1), ay, round(x + cw + gap - 9, 1), ay))
+        h = top + ch + 56
+
+    alt = (f"{FLOW_LABEL}. {plain(FLOW_HEAD)}. "
+           + "; ".join(f"{i + 1}. {title} ({tag}): {line}{', optional' if opt else ''}"
+                       for i, (tag, title, line, opt) in enumerate(STAGES)) + ".")
+    document(f"flow{SUF}.svg", round(h), alt, "".join(body))
 
 
 def footer():
-    body = [f'<line x1="{X}" y1="40.5" x2="{W - X}" y2="40.5" stroke="{LINE}" class="grow" {d(.2)}/>',
-            f'<g class="fade" {d(.5)}>{mark(X, 92, 24)}{T("label-b", 17 * 1.18, NAME, X + 46, 90, HEAD)[0]}'
-            f'{label(FOOT, W - X, 88, size=11.5, anchor="end")[0]}</g>']
-    document("footer.svg", 128, f"{NAME}. {FOOT}.", "".join(body))
+    """A plain closing rule: the mark and the name, and the licence."""
+    s = {"name": 26 if NARROW else 20, "foot": 21 if NARROW else 16, "mark": 30 if NARROW else 24}
+    base = 70 if NARROW else 62
+    body = [f'<line x1="{X}" y1="12.5" x2="{W - X}" y2="12.5" stroke="{LINE}"/>',
+            mark(X, base + 2, s["mark"]),
+            T("label-b", s["name"], NAME, X + s["mark"] * 1.75, base, HEAD)[0],
+            T("body", s["foot"], FOOT, W - X, base, FAINT, anchor="end")[0]]
+    document(f"footer{SUF}.svg", base + 34, f"{NAME}. {FOOT}.", "".join(body), card=False)
 
 
 PANELS = {
@@ -285,6 +392,19 @@ PANELS = {
     "footer": footer,
 }
 
+
+def main(argv):
+    names = argv or list(PANELS)
+    unknown = [n for n in names if n not in PANELS]
+    if unknown:
+        raise SystemExit(f"unknown panel(s): {', '.join(unknown)}. Known: {', '.join(PANELS)}")
+    for suffix, palette, width in VARIANTS:
+        use(suffix, palette, width)
+        for n in names:
+            PANELS[n]()
+    check()
+
+
 if __name__ == "__main__":
     configure()
-    run(PANELS, sys.argv[1:])
+    main(sys.argv[1:])
