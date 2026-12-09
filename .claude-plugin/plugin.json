@@ -1,11 +1,11 @@
 {
   "name": "token-audit",
-  "version": "0.1.0",
-  "description": "Measure where your Claude Code tokens go — start-up load, subagents, models, cache rebuilds — and get a ranked, plain-English list of what to trim. Runs locally on your own transcripts.",
+  "version": "0.2.0",
+  "description": "Measure where your Claude Code tokens go (start-up load, subagents, models, cache rebuilds, session routing) and get a ranked, plain-English list of what to trim. Runs locally on your own transcripts.",
   "author": { "name": "Chosen-3" },
   "homepage": "https://github.com/Chosen-3/claude-token-audit",
   "repository": "https://github.com/Chosen-3/claude-token-audit",
   "license": "MIT",
   "icon": ".claude-plugin/icon.png",
-  "keywords": ["tokens", "cost", "usage", "audit", "context", "subagents"]
+  "keywords": ["tokens", "cost", "usage", "audit", "context", "subagents", "routing"]
 }

@@ -1,6 +1,6 @@
 ---
 name: token-audit
-description: Measure where this machine's Claude Code tokens go (start-up load, subagents, models, cache rebuilds, unused plugins/skills/MCP servers) and walk the user through trimming them. Use when the user asks why Claude Code uses so many tokens, wants to cut token use or cost, asks for a token or usage audit, or asks what is loaded but unused.
+description: Measure where this machine's Claude Code tokens go (start-up load, subagents, models, cache rebuilds, unused plugins/skills/MCP servers, how past sessions would have routed) and walk the user through trimming them. Use when the user asks why Claude Code uses so many tokens, wants to cut token use or cost, asks for a token or usage audit, or asks what is loaded but unused.
 ---
 
 # Token audit
@@ -18,10 +18,13 @@ and a follow-up prompt, then helps the user apply the trims one at a time.
    ```
    - Add `--no-ccusage` if Node.js is not installed or the user does not want money figures.
    - Add `--claude-dir <path>` if their Claude folder is not `~/.claude` (or `$CLAUDE_CONFIG_DIR`).
+   - Add `--routes <file>` to replay first prompts against a routes file other than
+     `<Claude folder>/hooks/session-routes.json`.
    - A month of heavy use can be several GB of transcripts; the scan can take minutes. Run it in the
      background and tell the user it is running.
 3. Tell the user where `REPORT.html` is and summarise its "short version" and the top 3 rows of the
-   trim table in plain words. Do not paste transcript content; the scan keeps totals only.
+   trim table in plain words. If they use a session router, also give the routing section's gaps.
+   Do not paste transcript or prompt content; the scan keeps totals only.
 
 ## Apply trims
 
@@ -33,7 +36,7 @@ Follow `PROMPT.md` from the output folder. Its rules are binding:
 
 ## Verify
 
-- `python audit.py --version` (from the plugin folder) prints `claude-token-audit 0.1.0`.
+- `python audit.py --version` (from the plugin folder) prints `claude-token-audit 0.2.0`.
 - After a run, the output folder holds `scan.json`, `REPORT.html` and `PROMPT.md`.
 - `REPORT.html` opens offline and contains no `{{` placeholder text.
 - `scan.json` contains no values from the `env` block of `settings.json`, only key names.
