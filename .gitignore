@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 scan.json
 ccusage.json
+.github/readme/.cache/
+.github/readme/_preview.html
+.github/readme/_zoom.html

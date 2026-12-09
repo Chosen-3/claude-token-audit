@@ -1,61 +1,144 @@
-<div align="center">
+<a name="top"></a>
 
-# claude-token-audit
+<p align="center">
+  <img src=".github/readme/hero.svg" width="100%" alt="claude-token-audit. See where your Claude Code tokens go and what to cut first. It reads the session logs already on your computer and ranks the changes that would save you the most tokens. Example of the ranked list: 1. Make Sonnet the default for helpers, one setting. 2. Shrink the start-up load, an hour. 3. Cut cache rebuilds, a habit. 4. Ask for shorter replies, five minutes.">
+</p>
 
-**See exactly where your Claude Code tokens go — and what to cut first.**
+<h3 align="center">A local, read-only token audit for Claude Code that runs as a plugin or as one Python command</h3>
 
-A local, read-only audit of your own Claude Code transcripts. One command produces a plain-English
-HTML report, a ranked list of fixes, and a ready-to-paste prompt that makes Claude apply them with you.
+<p align="center">
+  <a href="#what-it-does">What it does</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#where-the-tokens-go">Where the tokens go</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#how-it-works">How it works</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#session-routing">Session routing</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#quick-start">Quick start</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#privacy">Privacy</a>
+</p>
 
-![License: MIT](https://img.shields.io/badge/license-MIT-2a78d6)
-![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-2a78d6)
-![Dependencies: none](https://img.shields.io/badge/dependencies-none-2a78d6)
-![Runs locally](https://img.shields.io/badge/data-stays%20on%20your%20machine-2a78d6)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3987e5?style=flat-square&labelColor=1a1a19" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.9%2B%2C_no_dependencies-3987e5?style=flat-square&labelColor=1a1a19&logo=python&logoColor=f0efec" alt="Python 3.9 or later, no dependencies">
+  <img src="https://img.shields.io/badge/Claude_Code-plugin-3987e5?style=flat-square&labelColor=1a1a19&logo=claude&logoColor=f0efec" alt="Claude Code plugin">
+</p>
 
-<img src="docs/report-demo.png" alt="The audit report: headline numbers, a short summary, and cost by token type" width="820">
+<br>
 
-<sub>Demo report built from made-up data. Dark mode follows your system setting.</sub>
+<a name="what-it-does"></a>
 
-</div>
+### What it does
 
----
+Claude Code keeps a log of every session on your computer. This tool reads those logs and shows you where your tokens went. Then it lists the changes that would save the most, biggest first, and writes a prompt you can paste into Claude Code to make those changes together, one at a time.
 
-## Why this exists
+It only reads. Your Claude folder stays as it is, and nothing is sent anywhere.
 
-Most “save tokens” advice targets Claude’s replies. In real Claude Code use, replies are a small slice.
-The big costs are quieter:
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/report-demo-dark.png">
+    <img src="docs/report-demo.png" width="100%" alt="The audit report: headline numbers, a short summary, and cost by token type">
+  </picture>
+</p>
+<p align="center"><sub>A demo report built from made-up data. It follows your system’s light or dark setting.</sub></p>
 
-- **Claude re-reads the whole conversation on every step.** Each tool call or answer re-sends everything so
-  far. On a heavy setup that re-reading is well over 90% of all tokens.
-- **The start-up load rides along every time.** Tools, skills, plugins, MCP servers, `CLAUDE.md` and memory
-  load before you type anything — often 100k–200k tokens — and are re-sent on every call.
-- **Subagents multiply it.** Each helper carries its own start-up load, often on the most expensive model,
-  just because nobody picked one.
+<a name="where-the-tokens-go"></a>
 
-This tool measures all three on *your* machine, then tells you which change is worth the most.
+<p align="center">
+  <img src=".github/readme/pileup.svg" width="100%" alt="Where the tokens go. Claude re-reads everything on every step. Six steps are drawn: each one sends the start-up load again, then the conversation so far, then a little new work. One real month, about 78,000 calls: about 57% of all tokens were the start-up load, sent again with each step. About 14% of the cost was Claude’s replies, which most token-saving tips go after.">
+</p>
 
-## What you get
+Most advice about saving tokens goes after Claude’s replies. In real Claude Code use, replies are a small part of the cost. Most of it comes from three quieter places.
+
+- Each step sends the whole conversation again. Every tool call and every answer re-sends everything so far, and on a heavy setup that re-reading is well over 90% of all tokens.
+- The start-up load goes along every time. Tools, skills, plugins, MCP servers, `CLAUDE.md` and memory load before you type anything, often 100k to 200k tokens, and every call sends them again.
+- Helper agents multiply it. Each one carries its own start-up load, and it often runs on the most expensive model because nobody picked one.
+
+The audit measures all of this on your own computer and tells you which change is worth the most.
+
+<a name="how-it-works"></a>
+
+<p align="center">
+  <img src=".github/readme/flow.svg" width="100%" alt="How it works. 1. Read (~/.claude): reads your session logs and the setup that loads before you type. Nothing leaves your computer. 2. Count (scan.py): counts model calls, the start-up load, helper agents, models, cache rebuilds and unused add-ons. 3. Route (routing.py): replays each session’s first prompt against your routes file and checks what the session used. 4. Price (ccusage): adds dollar figures at API list price when Node.js is installed. Leave it out with --no-ccusage. 5. Rank (report.py): sorts the changes by how much they save and writes REPORT.html, PROMPT.md and scan.json.">
+</p>
+
+You get three files in `token-audit-out/`.
 
 | File | What it is |
 |---|---|
-| `REPORT.html` | A single offline page: what used the tokens, a ranked trim list, unused plugins/skills/MCP servers, repo advice, and the prompt. Light and dark mode, hover tooltips, every chart also available as a table. |
-| `PROMPT.md` | A prompt filled with your own numbers. Paste it into Claude Code and it walks you through each trim, one yes at a time, backing up every file first. |
+| `REPORT.html` | One offline page. It shows what used your tokens, the ranked list of changes, the plugins, skills and MCP servers you never used, how other token tools compare, and the prompt. It has light and dark modes, and every chart can also be read as a table. |
+| `PROMPT.md` | A prompt filled in with your own numbers. Paste it into Claude Code and it goes through the changes with you. It asks before each one and backs up every file first. |
 | `scan.json` | The raw totals, if you want to chart them yourself. |
 
-<img src="docs/report-trims.png" alt="The ranked list of trims, with the size of each and whether it is measured or estimated" width="820">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/report-trims-dark.png">
+    <img src="docs/report-trims.png" width="100%" alt="The ranked list of changes in the report, with how much each one saves and whether that figure is measured or estimated">
+  </picture>
+</p>
 
-## Quick start
+<a name="session-routing"></a>
 
-### Option A — as a Claude Code plugin
+### Session routing
+
+Some setups use a router: a hook that reads the first prompt of a session and picks a route for it, such as UI work or research. Each route can carry a keep list. The router hides the skills, agents and MCP servers that are not on it, so the session starts smaller.
+
+The audit checks how that would have gone on your past sessions. It reads your routes file at `~/.claude/hooks/session-routes.json` and replays the first prompt of each session against it. Then it looks at what each session actually used. The report shows you:
+
+- where each first prompt went: a route, no route, or never a candidate (slash commands, very short or very long prompts, skip patterns, and sessions a scheduled task started)
+- how big routed and unrouted sessions were when they started
+- for each route, what its sessions used that the keep list leaves out, and what the keep list holds that no session used
+- what the unrouted sessions used, which points to the next route worth adding
+
+With no routes file, the report tells you how many of your sessions began with a typed prompt a router could act on. To try a different routes file before you switch to it, pass `--routes FILE`.
+
+The prompts are read in memory only. Their text never goes into the report, the prompt or `scan.json`.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/report-routing-dark.png">
+    <img src="docs/report-routing.png" width="100%" alt="The routing section of the demo report: a chart of where each session’s first prompt went, the median start-up size of routed and unrouted sessions, and a table of each route with what its sessions used but the keep list leaves out">
+  </picture>
+</p>
+
+<details><summary><b>The routes file</b></summary>
+<br>
+
+```json
+{
+  "skipCwd": ["private-notes"],
+  "maxPromptChars": 3000,
+  "skipPromptPatterns": ["^Your deliverable is"],
+  "routes": [
+    {
+      "id": "ui-build",
+      "any": ["\\b(component|css|layout)\\b"],
+      "none": ["\\breview\\b"],
+      "keep": { "skills": ["frontend-design"], "agents": [], "servers": ["figma"] }
+    }
+  ],
+  "trim": { "core": { "agents": ["Explore", "Plan"] }, "serverAliases": {} }
+}
+```
+
+The audit applies these rules in this order.
+
+1. A session started in a folder whose path contains a `skipCwd` entry is never routed.
+2. Slash commands and sessions a scheduled task or another session started are never routed.
+3. Prompts shorter than 12 characters are never routed. Neither are prompts longer than `maxPromptChars`, which is capped at 4,000.
+4. A prompt that matches a `skipPromptPatterns` entry gets no route. These patterns are case-sensitive.
+5. Routes are tried in order, and the first one wins. A route matches when one of its `any` patterns matches and none of its `none` patterns do. Both ignore case.
+
+A keep list names the skills, agents and MCP servers a route keeps. An entry ending in `*` matches every name that starts with it. Whatever `trim.core` lists is kept on every route. `trim.serverAliases` maps a short name you use in keep lists to the full MCP server names it stands for.
+
+</details>
+
+<a name="quick-start"></a>
+
+### Quick start
+
+As a Claude Code plugin:
 
 ```text
 /plugin marketplace add Chosen-3/claude-token-audit
 /plugin install token-audit@claude-token-audit
 ```
 
-Then ask Claude: **“Run a token audit.”** It runs the scan, summarises the report, and offers to apply the trims.
+Then ask Claude to “run a token audit”. It runs the scan, sums up the report and offers to make the changes with you.
 
-### Option B — from the command line
+From the command line:
 
 ```bash
 git clone https://github.com/Chosen-3/claude-token-audit
@@ -63,7 +146,12 @@ cd claude-token-audit
 python audit.py
 ```
 
-Open `token-audit-out/REPORT.html`. That’s it — no `pip install`, no dependencies.
+Then open `token-audit-out/REPORT.html`. There is nothing to install with pip.
+
+Money figures come from [ccusage](https://github.com/ryoppippi/ccusage), run through `npx` at a pinned version. If you don’t have Node.js, add `--no-ccusage` and you still get every token figure.
+
+<details><summary><b>Command-line options</b></summary>
+<br>
 
 | Option | Default | What it does |
 |---|---|---|
@@ -71,137 +159,152 @@ Open `token-audit-out/REPORT.html`. That’s it — no `pip install`, no depende
 | `--days N` | `30` | How far back to look |
 | `--out DIR` | `./token-audit-out` | Where to write the report |
 | `--no-ccusage` | off | Skip money figures (no Node.js needed) |
-| `--ccusage-json FILE` | — | Reuse an existing `ccusage claude daily --json` file |
+| `--ccusage-json FILE` | none | Reuse an existing `ccusage claude daily --json` file |
 | `--claude-json PATH` | next to the Claude folder | Where your `.claude.json` (MCP servers) lives |
-| `--routes FILE` | `<claude-dir>/hooks/session-routes.json` if present | Which routes file to replay first prompts against |
+| `--routes FILE` | `<claude-dir>/hooks/session-routes.json` if it exists | Which routes file to replay first prompts against |
 
-Money figures come from [ccusage](https://github.com/ryoppippi/ccusage), run through `npx` at a pinned version.
-Without Node.js, use `--no-ccusage`: you still get every token figure.
+</details>
 
-## What it measures
+<details><summary><b>What it measures</b></summary>
+<br>
 
 | Measure | How |
 |---|---|
-| **Cost by token type** | Cache reads, cache writes (5-minute and 1-hour), replies and input, weighted by Claude’s standard price ratios. |
-| **Start-up load** | The first call of each session, and how much of all traffic is that load being re-sent. |
-| **Subagents** | Their share of calls and tokens, which models they ran on, and how many were started without naming a model. |
-| **Models** | Spend by model (with ccusage) and how much of the main conversation ran on Opus or Fable. |
-| **Context size** | Every call bucketed by size, and the 10 sessions that used the most. |
-| **Cache rebuilds** | Mid-session calls that rewrote most of the cache — usually a model switch or an expired cache. |
-| **Loaded but unused** | Skills, agents, plugins and MCP servers with no recorded use in the window, and tool sets that load twice. |
-| **Session routing** | Each session’s first prompt replayed against `~/.claude/hooks/session-routes.json` with the route-trim rules: which route it matched, and what each route’s sessions used that its keep list leaves out. The prompt text stays in memory. |
+| Cost by token type | Cache reads, cache writes (5-minute and 1-hour), replies and input, weighted by Claude’s standard price ratios. |
+| Start-up load | The first call of each session, and how much of all traffic is that load being sent again. |
+| Helper agents | Their share of calls and tokens, which models they ran on, and how many started without naming a model. |
+| Models | Spend by model (with ccusage) and how much of the main conversation ran on Opus or Fable. |
+| Context size | Every call sorted by size, and the 10 sessions that used the most. |
+| Cache rebuilds | Calls partway through a session that rewrote most of the cache. A model switch or an expired cache usually causes them. |
+| Loaded but unused | Skills, agents, plugins and MCP servers with no recorded use in the window, and tool sets that load twice. |
+| Session routing | Each session’s first prompt replayed against `~/.claude/hooks/session-routes.json`: which route it matched, and what each route’s sessions used that its keep list leaves out. The prompt text stays in memory. |
 
-A model call is an `assistant` record with usage, counted once per message and request ID. Context = input +
-cache read + cache write. Text sizes are estimated at four characters per token.
+A model call is an `assistant` record with usage, counted once per message and request ID. Context is input plus cache read plus cache write. Text sizes are estimated at four characters per token.
 
-## What usually helps most
+</details>
 
-From a real month of heavy, multi-agent use (about 78,000 calls), the numbers looked like this:
+### What usually helps most
+
+These numbers come from one real month of heavy use with many helper agents, about 78,000 calls.
 
 | Finding | Share |
 |---|---|
-| Cost spent on the cache (reading + writing) | ~86% |
+| Cost spent on the cache (reading and writing) | ~86% |
 | Cost spent on Claude’s replies | ~14% |
-| Tokens that were the start-up load, re-sent | ~57% |
-| Tokens used by subagents | ~58% |
-| Subagent calls that ran on Opus or Fable | ~70% |
+| Tokens that were the start-up load, sent again | ~57% |
+| Tokens used by helper agents | ~58% |
+| Helper agent calls that ran on Opus or Fable | ~70% |
 
-So the biggest wins were **settings, not add-ons**:
+The biggest savings there came from settings. Add-ons helped much less.
 
-1. **Make Sonnet the default for helpers** — `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` in the `env` block of
-   `settings.json`. Agents that name a model keep it.
-2. **Shrink the start-up load** — turn off plugins, MCP servers and skills you don’t use. Every 10k tokens cut
-   is roughly 4% of all traffic for a setup like the one above.
-3. **Pick the model at the start of a session** and don’t switch mid-session; each switch rebuilds the cache.
-4. **Give narrow agents a short `tools:` list and a cheaper `model:`.**
-5. **`/clear` between unrelated tasks.**
+1. Make Sonnet the default for helper agents by setting `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` in the `env` block of `settings.json`. Agents that name their own model keep it.
+2. Shrink the start-up load by turning off the plugins, MCP servers and skills you don’t use. For a setup like this one, every 10k tokens you cut is about 4% of all traffic.
+3. Pick the model when a session starts and keep it. Each switch partway through rebuilds the cache.
+4. Give narrow agents a short `tools:` list and a cheaper `model:`.
+5. Use `/clear` between unrelated tasks.
 
-Your report ranks these for your own numbers.
+Your own report ranks these by your own numbers.
 
-## How the popular “token saver” repos compare
+### How the popular token-saving repos compare
 
-Independent tests found most of them save far less than their READMEs claim, and tools that shorten replies
-help least when replies are a small part of the cost. The report repeats this table with links.
+Independent tests found that most of them save far less than their READMEs claim. Tools that shorten replies help least when replies are a small part of the cost. The report repeats this table with links.
 
 | Repo | What it does | Verdict |
 |---|---|---|
-| [ccusage](https://github.com/ryoppippi/ccusage) | Spend by day and model | **Use** — this project builds on it |
-| [codeburn](https://github.com/getagentseal/codeburn) | Points out waste | **Try** the CLI (its desktop app sends usage data by default) |
-| [claude-token-efficient](https://github.com/drona23/claude-token-efficient) | “Be brief” rules for `CLAUDE.md` | **Try** if replies are a big share |
-| [serena](https://github.com/oraios/serena), [token-savior](https://github.com/Mibayy/token-savior) | Read one function, not a whole file | **Maybe** — trial in one repo and measure |
-| [caveman](https://github.com/JuliusBrussee/caveman) | Very short replies | **Optional** — turn its usage data off |
-| [context-mode](https://github.com/mksglu/context-mode) | Keeps big tool output out of context | **Unproven** by independent tests; adds hooks |
-| [rtk](https://github.com/rtk-ai/rtk), [pxpipe](https://github.com/teamchong/pxpipe), [headroom](https://github.com/headroomlabs-ai/headroom) | Compress command output or all traffic | **Skip** in most setups |
+| [ccusage](https://github.com/ryoppippi/ccusage) | Spend by day and model | Use. This project builds on it. |
+| [codeburn](https://github.com/getagentseal/codeburn) | Points out waste | Try the CLI. Its desktop app sends usage data by default. |
+| [claude-token-efficient](https://github.com/drona23/claude-token-efficient) | “Be brief” rules for `CLAUDE.md` | Try it if replies are a big share. |
+| [serena](https://github.com/oraios/serena), [token-savior](https://github.com/Mibayy/token-savior) | Read one function instead of a whole file | Maybe. Try it in one repo and measure. |
+| [caveman](https://github.com/JuliusBrussee/caveman) | Very short replies | Optional. Turn its usage data off. |
+| [context-mode](https://github.com/mksglu/context-mode) | Keeps big tool output out of context | Unproven by independent tests, and it adds hooks. |
+| [rtk](https://github.com/rtk-ai/rtk), [pxpipe](https://github.com/teamchong/pxpipe), [headroom](https://github.com/headroomlabs-ai/headroom) | Compress command output or all traffic | Skip in most setups. |
 
-Sources: [computingforgeeks](https://computingforgeeks.com/reduce-claude-code-token-usage-tools/),
-[shippingskool](https://www.shippingskool.com/blog/reduce-claude-code-token-usage-github-repos) (checked December 2026).
+Sources: [computingforgeeks](https://computingforgeeks.com/reduce-claude-code-token-usage-tools/) and [shippingskool](https://www.shippingskool.com/blog/reduce-claude-code-token-usage-github-repos), checked December 2026.
 
-## Privacy and safety
+<a name="privacy"></a>
 
-- **Everything runs on your machine.** The only network call is the optional `npx ccusage`, at a pinned version.
-- **Read-only.** The audit never edits your Claude folder. The follow-up prompt changes nothing without your
-  explicit yes, one change at a time, and backs up every file first.
-- **Totals only.** Transcript text is never copied into the outputs — only counts, token totals, model names,
-  and file and project folder names.
-- **No secrets.** From `settings.json` it keeps `env` **key names** only, never values. A test enforces this.
-- **Check before you share.** The report lists your project folder names and session IDs.
+### Privacy and safety
 
-## FAQ
+- Everything runs on your computer. The only network call is the optional `npx ccusage`, at a pinned version.
+- The audit only reads and never edits your Claude folder. The prompt it writes changes nothing until you say yes, takes one change at a time, and backs up every file first.
+- The outputs hold totals only: counts, token totals, model names, and file and project folder names. Transcript text and prompt text are never copied into them.
+- From `settings.json` it keeps the names of your `env` keys and never their values. A test checks this.
 
-<details><summary><strong>Does it work on Windows, macOS and Linux?</strong></summary>
+> [!IMPORTANT]
+> The report lists your project folder names and session IDs. Claude Code names each project folder after its path, so the names often include your user name. Read the report before you share it.
 
-Yes. It is plain Python 3.9+ with no dependencies, and it reads the same files Claude Code writes everywhere.
+### FAQ
+
+<details><summary><b>Does it work on Windows, macOS and Linux?</b></summary>
+<br>
+
+Yes. It is plain Python 3.9 or later with no dependencies, and it reads the same files Claude Code writes on every system.
 </details>
 
-<details><summary><strong>How long does it take?</strong></summary>
+<details><summary><b>How long does it take?</b></summary>
+<br>
 
-Seconds for light use. A month of heavy multi-agent use (several GB of transcripts) takes a few minutes.
+Seconds for light use. A heavy month of about 80,000 calls took under a minute on a fast desktop. Several GB of logs can take a few minutes.
 </details>
 
-<details><summary><strong>Why doesn’t the dollar figure match my bill?</strong></summary>
+<details><summary><b>Why doesn’t the dollar figure match my bill?</b></summary>
+<br>
 
-It is the API list price for the same tokens — a fair way to compare models and machines. On a subscription you
-pay a flat rate, but the same tokens count against your usage limits, so the ranking still applies.
+It is the API list price for the same tokens, which makes models and machines easy to compare. On a subscription you pay a flat rate, but the same tokens count against your usage limits, so the ranking still holds.
 </details>
 
-<details><summary><strong>A plugin I use shows 0 uses. Why?</strong></summary>
+<details><summary><b>A plugin I use shows 0 uses. Why?</b></summary>
+<br>
 
-Use is counted from skill, agent, command and MCP-tool calls in transcripts. Hooks and status-line mods leave no
-trace there. Check those by hand before turning anything off.
+Use is counted from skill, agent, command and MCP tool calls in the logs. Hooks and status-line mods leave no trace there, so check those by hand before you turn anything off.
 </details>
 
-<details><summary><strong>Can I see the exact start-up breakdown?</strong></summary>
+<details><summary><b>Can I see the exact start-up breakdown?</b></summary>
+<br>
 
-Run `/context` in Claude Code. The report gives the measured total; `/context` gives the per-item split, and the
-prompt uses both.
+Run `/context` in Claude Code. The report gives the measured total and `/context` gives the split by item. The prompt uses both.
 </details>
 
-## Limitations
+### Limitations
 
-- Start-up contents are inferred from your config; the exact split needs `/context`.
-- Hook output and status-line mods are not attributed.
-- Savings are estimates from measured numbers. Re-run the audit after a week to confirm them.
-- Claude Code’s transcript format is not a public API; if a field changes, a count may drop to zero. Please open an issue.
+- What loads at start-up is worked out from your config. The exact split needs `/context`.
+- Output from hooks and status-line mods is not counted toward any plugin.
+- Savings are estimates from measured numbers. Run the audit again after a week to check them.
+- Routing replays the rules listed above. A router that follows other rules may pick differently.
+- Claude Code’s log format is not a public API. If a field changes, a count may drop to zero. Please open an issue when that happens.
 
-## Development
+<details><summary><b>Development</b></summary>
+<br>
 
 ```bash
-python -m unittest discover -s tests -t .   # 10 tests on made-up data
-python docs/make_screenshot.py              # regenerate the README images (needs playwright)
-python docs/make_icon.py                    # regenerate the plugin icon (needs playwright)
+python -m unittest discover -s tests -t .   # 19 tests on made-up data
+python docs/make_screenshot.py              # the report screenshots (needs playwright)
+python docs/make_icon.py                    # the plugin icon (needs playwright)
+python .github/readme/build.py              # the README graphics
 ```
 
+The graphics script needs `pip install fonttools brotli uharfbuzz pillow`.
+
 ```text
-token_audit/scan.py      reads transcripts and config, returns totals
+token_audit/scan.py      reads logs and config, returns totals
+token_audit/routing.py   replays first prompts against the routes file
 token_audit/report.py    turns totals into findings, REPORT.html and PROMPT.md
 token_audit/template.html
 skills/token-audit/      the Claude Code skill behind the plugin
 tests/                   fixtures with made-up data, and the test suite
+.github/readme/          the README graphics and the script that draws them
 ```
 
-Issues and pull requests are welcome — especially new findings worth ranking, and fixes when Claude Code’s log
-format changes.
+Issues and pull requests are welcome, especially new findings worth ranking and fixes when Claude Code’s log format changes.
+</details>
 
-## License
+### License
 
-[MIT](LICENSE). Built on [ccusage](https://github.com/ryoppippi/ccusage) for money figures. Not affiliated with Anthropic.
+[MIT](LICENSE). Money figures come from [ccusage](https://github.com/ryoppippi/ccusage). Not affiliated with Anthropic.
+
+<br>
+
+<p align="center">
+  <img src=".github/readme/footer.svg" width="100%" alt="claude-token-audit. MIT License.">
+</p>
+<p align="center"><sub>MIT LICENSE &nbsp;·&nbsp; CLAUDE-TOKEN-AUDIT &nbsp;·&nbsp; <a href="#top">BACK TO TOP</a></sub></p>
