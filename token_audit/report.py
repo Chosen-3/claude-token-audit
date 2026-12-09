@@ -163,6 +163,27 @@ def trims(s: dict, a: dict) -> list[dict]:
                      'Give worker agents a short <code>tools:</code> list and a cheaper <code>model:</code> in their definition, '
                      'and start fewer helpers per job.',
                      f"the 10 biggest sessions used {pct(a['top_share'])} of all tokens", 'measured size', 'per agent'))
+    rt = s.get('routing')
+    if rt:
+        typed = rt['status']['routed'] + rt['status']['no-route']
+        if not rt['file'] and typed >= 10:
+            rows.append(('Route sessions by their first prompt.',
+                         f"{typed:,} of your {rt['sessions']:,} sessions started with a typed prompt. A routes file "
+                         '(<code>~/.claude/hooks/session-routes.json</code>) with a first-prompt router such as the route-trim '
+                         'plugin keeps only the skills, agents and MCP servers each kind of task needs. '
+                         f"{rt['unrouted']['no_mcp']:,} of those sessions called no MCP server at all.",
+                         f"{pct(typed / rt['sessions'])} of sessions", 'measured count', 'an afternoon'))
+        gaps = [r for r in rt['routes'] if any(r['missing'].get(k) for k in ('skills', 'agents', 'servers'))]
+        if gaps:
+            rows.append(('Fill the gaps in your route keep lists.',
+                         f"Sessions on {plural(len(gaps), 'route')} used skills, agents or MCP servers that the route leaves "
+                         'out of its listings, so Claude had to find them by name. The routing table below lists them.',
+                         f"{plural(sum(r['sessions'] for r in gaps), 'session')}", 'measured count', 'ten minutes'))
+        if rt['file'] and typed and rt['status']['no-route'] / typed > 0.5:
+            rows.append(('Add routes for unrouted sessions.',
+                         f"{rt['status']['no-route']:,} of {typed:,} typed first prompts matched no route, so those sessions "
+                         'loaded every listing. The routing section shows what they used most.',
+                         f"{pct(rt['status']['no-route'] / typed)} of typed sessions", 'measured count', 'an hour'))
     if a['over200'] > 0.3:
         rows.append(('Keep sessions short.', 'Use <code>/clear</code> between unrelated tasks.',
                      f"{pct(a['over200'])} of calls ran with over 200k of context", 'measured size', 'a habit'))
@@ -202,6 +223,20 @@ def build_prompt(s: dict, a: dict, out_dir: str) -> str:
         lines.append(f"- MCP servers with no calls: {', '.join(m['name'] for m in a['unused_mcp'])}.")
     lines.append(f"- {len(a['unused_skills'])} of {len(cfg['skills'])} user skills were not used "
                  f"(~{big(a['unused_skill_tokens'])} tokens of descriptions).")
+    rt = s.get('routing')
+    if rt:
+        typed = rt['status']['routed'] + rt['status']['no-route']
+        if rt['file']:
+            lines.append(f"- Routing (routes file {rt['file']}): {rt['status']['routed']} of {typed} typed first prompts "
+                         f"matched a route; {rt['status']['no-route']} matched none.")
+            for r in rt['routes']:
+                miss = [f"{n} ({KIND_WORD[k]}, {plural(c, 'session')})"
+                        for k in ('skills', 'agents', 'servers') for n, c in r['missing'].get(k, [])][:8]
+                if miss:
+                    lines.append(f"  - Route {r['id']}: used but not in its keep list: {', '.join(miss)}.")
+        else:
+            lines.append(f"- No routes file at ~/.claude/hooks/session-routes.json; {typed} of {rt['sessions']} sessions "
+                         'started with a typed prompt a first-prompt router could act on.')
     lines += [
         '', 'Rules for you:',
         '- Change nothing until I say yes to that specific change. One change at a time.',
@@ -217,7 +252,10 @@ def build_prompt(s: dict, a: dict, out_dir: str) -> str:
         '  d. Move unused skills to an archive folder outside the skills directory (not delete).',
         '  e. Find out why the main conversation runs on Opus if settings say otherwise (model picker, project settings, /model) and tell me.',
         '  f. For agents that do narrow jobs, suggest a short tools: list and a cheaper model: in their definition.',
-        '  g. Offer to shorten CLAUDE.md and MEMORY.md without losing any rule. Show me a diff before saving.', '',
+        '  g. Offer to shorten CLAUDE.md and MEMORY.md without losing any rule. Show me a diff before saving.',
+        '  h. Session routing. If I have a routes file, add each route’s “used but not kept” entries to its keep list and drop '
+        'entries no session used, one route at a time. If I don’t, offer to draft ~/.claude/hooks/session-routes.json from '
+        'what my typed sessions used, and test each route’s patterns on example prompts I give you before saving it.', '',
         'Step 3 - After the changes I approve, tell me to open a new session and run /context again. Compare it with context-before.txt and report the start-up tokens before and after.', '',
         'Finally, remind me to re-run the audit in a week and compare per-day averages.',
     ]
@@ -228,6 +266,73 @@ def build_prompt(s: dict, a: dict, out_dir: str) -> str:
 def chart(title: str, unit: str, rows: list) -> str:
     data = e(json.dumps(rows, ensure_ascii=False))
     return f'<div class="chart" data-unit="{e(unit)}"><div class="chart-title">{e(title)}</div><div class="bars" data-rows="{data}"></div></div>'
+
+
+SKIPPED = {'command': 'Slash commands', 'short': 'Under 12 characters', 'too-long': 'Too long to route',
+           'skip-pattern': 'Matched a skip pattern', 'skip-cwd': 'In a skipped folder',
+           'not-typed': 'Started by a task', 'no-prompt': 'No prompt found'}
+KIND_WORD = {'skills': 'skill', 'agents': 'agent', 'servers': 'MCP server'}
+
+
+def _names(used: dict, limit: int = 6) -> str:
+    """'skill a ×3, agent b ×1', most used first across kinds."""
+    flat = sorted(((c, KIND_WORD[k], n) for k in ('skills', 'agents', 'servers') for n, c in used.get(k, [])),
+                  key=lambda x: -x[0])[:limit]
+    return ', '.join(f'{w} <code>{e(n)}</code> ×{c}' for c, w, n in flat)
+
+
+def routing_html(rt: dict | None) -> str:
+    if not rt:
+        return '<p class="muted">Not measured: this scan was made by an older version.</p>'
+    st, n = rt['status'], rt['sessions'] or 1
+    typed = st['routed'] + st['no-route']
+    rows = [[r['id'], round(r['sessions'] / n * 100, 1), plural(r['sessions'], 'session')] for r in rt['routes'] if r['sessions']]
+    rows.append(['No route (typed)' if rt['file'] else 'Typed, could be routed', round(st['no-route'] / n * 100, 1),
+                 plural(st['no-route'], 'session')])
+    rows += [[label, round(st[k] / n * 100, 1), plural(st[k], 'session')] for k, label in SKIPPED.items() if st[k]]
+    status_chart = chart('Where each session’s first prompt went', '% of sessions', rows)
+    skipped = sum(st[k] for k in SKIPPED)
+    used = _names(rt['unrouted']['used'], 9) or 'nothing'
+    if not rt['file']:
+        return (f"<p>No routes file was found at <code>~/.claude/hooks/session-routes.json</code>. With one, a first-prompt "
+                'router (the route-trim plugin) gives each kind of task a short list of skills, agents and MCP servers '
+                f"instead of all of them. Of your {rt['sessions']:,} sessions, <strong>{typed:,} started with a typed prompt</strong> "
+                f"a router could act on. The other {skipped:,} were commands, very long or very short prompts, or sessions "
+                'started by a scheduled task or another session.</p>' + status_chart
+                + f"<p>What the {typed:,} typed sessions used most: {used}. {rt['unrouted']['no_mcp']:,} of them called no MCP "
+                'server at all. Those are the keep lists a first set of routes would start from.</p>')
+    table = ''
+    for r in rt['routes']:
+        if not r['sessions']:
+            gap, spare = 'no sessions', ''
+        elif not r['has_keep']:
+            gap, spare = 'no keep list, so this route trims nothing', ''
+        else:
+            gap = _names(r['missing']) or 'none'
+            spare = ', '.join(f"<code>{e(x)}</code>" for k in ('skills', 'agents', 'servers') for x in r['unused_keep'].get(k, [])[:4]) or 'none'
+        table += (f"<tr><td><code>{e(r['id'])}</code></td><td class=\"n\">{r['sessions']:,}</td>"
+                  f"<td class=\"n\">{big(r['first_median']) if r['sessions'] else '–'}</td><td>{gap}</td><td>{spare}</td></tr>")
+    medians = ''
+    r_med, u_med = rt['routed_first_median'], rt['unrouted']['first_median']
+    if r_med and u_med:
+        medians = (f"<p>Routed sessions started at a median of <strong>{big(r_med)} tokens</strong>, unrouted ones at {big(u_med)}. "
+                   + (f"That is {pct(1 - r_med / u_med)} smaller, which is what a router that trims listings should do.</p>"
+                      if r_med < 0.95 * u_med else
+                      'Routed sessions are not starting smaller, so nothing is trimming their listings yet: no trimming '
+                      'router is installed, or its routes have no keep lists.</p>'))
+    return (f"<p>Your routes file <code>{e(rt['file'])}</code> has {plural(rt['route_count'], 'route')}. The audit replayed the "
+            f"first prompt of each of your {rt['sessions']:,} sessions with the rules the route-trim plugin uses. "
+            f"<strong>{st['routed']:,} matched a route</strong> and {st['no-route']:,} were typed prompts that matched none. "
+            f"The other {skipped:,} were never candidates: commands, very long or very short prompts, skip patterns, or "
+            'sessions started by a scheduled task or another session.</p>' + status_chart + medians
+            + '<table><thead><tr><th>Route</th><th class="n">Sessions</th><th class="n">Start-up (median)</th>'
+              f'<th>Used but not kept</th><th>Kept but never used</th></tr></thead><tbody>{table}</tbody></table>'
+            + '<p class="muted">“Used but not kept” means sessions on that route used it although the route leaves it out of '
+              'the listings, so Claude had to find it by name or through ToolSearch: add it to the keep list. Tools the app '
+              'always loads still work; add their servers to <code>trim.core</code> to clear them from this column. '
+              '“Kept but never used” entries can usually come out of the keep list.</p>'
+            + f"<p>Typed sessions that matched no route used most: {used}. A route for the most common kind of task among "
+              'them would let the router trim the rest.</p>')
 
 
 def render(s: dict, cc: dict | None, out_dir: str) -> tuple[str, str]:
@@ -296,6 +401,7 @@ def render(s: dict, cc: dict | None, out_dir: str) -> tuple[str, str]:
         '{{TOPSHARE}}': pct(a['top_share']), '{{TOPROWS}}': top_rows,
         '{{REBUILDS}}': f"{s['cache']['rebuilds']:,}", '{{REBUILDSHARE}}': pct(a['rebuild_share']),
         '{{TRIMS}}': trim_rows, '{{PLUGROWS}}': plug_rows or '<tr><td colspan="3">No plugins enabled.</td></tr>',
+        '{{ROUTING}}': routing_html(s.get('routing')),
         '{{DUPS}}': f'<ul>{dup_html}</ul>' if dup_html else '', '{{UNUSED}}': unused_lists,
         '{{LOADS}}': ', '.join(plural(n, w) for n, w in ((len(cfg['skills']), 'skill'), (len(cfg['agents']), 'agent'),
                                                           (cfg['commands'], 'command'), (len(cfg['mcp_servers']), 'MCP server'))),

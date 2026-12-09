@@ -73,6 +73,7 @@ Open `token-audit-out/REPORT.html`. That’s it — no `pip install`, no depende
 | `--no-ccusage` | off | Skip money figures (no Node.js needed) |
 | `--ccusage-json FILE` | — | Reuse an existing `ccusage claude daily --json` file |
 | `--claude-json PATH` | next to the Claude folder | Where your `.claude.json` (MCP servers) lives |
+| `--routes FILE` | `<claude-dir>/hooks/session-routes.json` if present | Which routes file to replay first prompts against |
 
 Money figures come from [ccusage](https://github.com/ryoppippi/ccusage), run through `npx` at a pinned version.
 Without Node.js, use `--no-ccusage`: you still get every token figure.
@@ -88,6 +89,7 @@ Without Node.js, use `--no-ccusage`: you still get every token figure.
 | **Context size** | Every call bucketed by size, and the 10 sessions that used the most. |
 | **Cache rebuilds** | Mid-session calls that rewrote most of the cache — usually a model switch or an expired cache. |
 | **Loaded but unused** | Skills, agents, plugins and MCP servers with no recorded use in the window, and tool sets that load twice. |
+| **Session routing** | Each session’s first prompt replayed against `~/.claude/hooks/session-routes.json` with the route-trim rules: which route it matched, and what each route’s sessions used that its keep list leaves out. The prompt text stays in memory. |
 
 A model call is an `assistant` record with usage, counted once per message and request ID. Context = input +
 cache read + cache write. Text sizes are estimated at four characters per token.

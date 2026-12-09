@@ -101,6 +101,9 @@
 <table><thead><tr><th>Enabled plugin</th><th class="n">Uses</th><th>What it loads</th></tr></thead><tbody>{{PLUGROWS}}</tbody></table>
 <p class="muted">Plugin use counts skill, agent, command and MCP-tool calls in the transcripts. Hooks and status-line mods leave no trace there, so a plugin used only through them shows 0.</p>
 
+<h3>Routing sessions by their first prompt</h3>
+{{ROUTING}}
+
 <h2>3. Repos and advice</h2>
 <p>Independent tests found most “token saver” repos save far less than their pages claim, and tools that shorten replies help least when replies are a small part of the cost. Fit them to what this report shows (checked {{CHECKED}}):</p>
 <table><thead><tr><th>Repo</th><th>What it does</th><th>When it fits</th></tr></thead><tbody>
@@ -126,6 +129,7 @@
 <h2>How these numbers were measured</h2>
 <ul class="muted">
 <li>{{FILES}} transcript files ({{GB}} GB) read locally; {{BAD}} unreadable lines skipped. Only totals were kept.</li>
+<li>Routing replays each session’s first prompt in memory with the route-trim rules. Prompt text is never written to this page or to scan.json.</li>
 <li>A model call is an assistant record with usage, counted once per message and request id. Context = input + cache read + cache write.</li>
 <li>{{CCLINE}} List price is what the same tokens would cost on the API — a fair comparison, not your bill.</li>
 <li>Text sizes are estimates (characters ÷ 4). Generated {{GENERATED}} by claude-token-audit.</li>

@@ -12,6 +12,9 @@ Definitions
 - A subagent call is one whose transcript sits under a `subagents` folder.
 - A cache rebuild is a call, other than a transcript's first, that writes more than
   50k tokens of cache and reads less cache than it writes.
+- A session's first prompt is the first user record of its main transcript that is not a
+  tool result or a meta record. It is kept in memory only, to replay it against a routes
+  file (routing.py); its text never reaches the result.
 """
 from __future__ import annotations
 
@@ -22,6 +25,8 @@ import statistics
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from .routing import Routes, load_routes, summarize as summarize_routing
 
 REBUILD_MIN = 50_000
 BANDS = [(100_000, '<100k'), (200_000, '100k-200k'), (300_000, '200k-300k'),
@@ -94,7 +99,27 @@ def _tokens_of_text(chars: int) -> int:
     return round(chars / 4)  # rough estimate: about 4 characters per token
 
 
-def scan_transcripts(claude_dir: Path, days: int, now: datetime | None = None) -> dict:
+def _prompt_facts(o: dict) -> dict | None:
+    """What routing needs from a user record, or None when it is not a prompt (tool result, meta)."""
+    if o.get('toolUseResult') is not None or o.get('isMeta'):
+        return None
+    msg = o.get('message') if isinstance(o.get('message'), dict) else {}
+    content = msg.get('content')
+    if isinstance(content, str):
+        text = content
+    elif isinstance(content, list):
+        blocks = [c for c in content if isinstance(c, dict)]
+        if any(c.get('type') == 'tool_result' for c in blocks):
+            return None
+        text = '\n'.join(str(c.get('text') or '') for c in blocks if c.get('type') == 'text')
+    else:
+        return None
+    origin = o.get('origin')
+    return {'text': text, 'cwd': str(o.get('cwd') or ''), 'command': '<command-name>' in text,
+            'meta': False, 'origin': origin.get('kind') if isinstance(origin, dict) else None}
+
+
+def scan_transcripts(claude_dir: Path, days: int, now: datetime | None = None, routes: Routes | None = None) -> dict:
     root = claude_dir / 'projects'
     if not root.is_dir():
         raise FileNotFoundError(f'no transcripts folder at {root}; is --claude-dir right?')
@@ -113,6 +138,8 @@ def scan_transcripts(claude_dir: Path, days: int, now: datetime | None = None) -
     commands_used: Counter = Counter()
     files_read = bad_lines = bytes_read = 0
     file_meta: dict[str, dict] = {}
+    prompts: dict[str, dict] = {}  # main transcript -> first prompt facts (memory only)
+    main_use: dict[str, dict] = defaultdict(lambda: {'skills': set(), 'agents': set(), 'servers': set()})
 
     for path in root.rglob('*.jsonl'):
         try:
@@ -135,8 +162,10 @@ def scan_transcripts(claude_dir: Path, days: int, now: datetime | None = None) -
         bytes_read += size
         with open(path, encoding='utf-8', errors='replace') as f:
             for line in f:
-                # cheap pre-filter: most bytes are tool results inside user records, which we never need
-                if '"assistant"' not in line and '<command-name>' not in line:
+                # cheap pre-filter: most bytes are tool results inside user records, which we never need,
+                # except while a main transcript's first prompt has not been found yet
+                if ('"assistant"' not in line and '<command-name>' not in line
+                        and (is_sub or fid in prompts or '"user"' not in line)):
                     continue
                 try:
                     o = json.loads(line)
@@ -145,6 +174,10 @@ def scan_transcripts(claude_dir: Path, days: int, now: datetime | None = None) -
                     continue
                 if not isinstance(o, dict):
                     continue
+                if not is_sub and fid not in prompts and o.get('type') == 'user':
+                    facts = _prompt_facts(o)  # the session's first prompt counts even if it predates the window
+                    if facts is not None:
+                        prompts[fid] = facts
                 ts = _parse_ts(o.get('timestamp'))
                 if ts is not None and ts < cutoff:
                     continue
@@ -171,12 +204,19 @@ def scan_transcripts(claude_dir: Path, days: int, now: datetime | None = None) -
                         name = c.get('name') or '?'
                         inp = c.get('input') if isinstance(c.get('input'), dict) else {}
                         tool_uses[name] += 1
+                        use = main_use[fid] if not is_sub else None
                         if name.startswith('mcp__'):
                             mcp_servers_used[name.split('__')[1]] += 1
+                            if use is not None:
+                                use['servers'].add(name.split('__')[1])
                         elif name == 'Skill' and inp.get('skill'):
                             skills_used[str(inp['skill'])] += 1
+                            if use is not None:
+                                use['skills'].add(str(inp['skill']))
                         elif name in ('Agent', 'Task'):
                             agents_used[str(inp.get('subagent_type') or 'general-purpose')] += 1
+                            if use is not None:
+                                use['agents'].add(str(inp.get('subagent_type') or 'general-purpose'))
                             launches.append({'type': inp.get('subagent_type') or None,
                                              'model': inp.get('model') or None, 'nested': is_sub})
                 u = msg.get('usage')
@@ -204,7 +244,8 @@ def scan_transcripts(claude_dir: Path, days: int, now: datetime | None = None) -
         'tools': tool_uses, 'mcp_servers': mcp_servers_used, 'skills': skills_used,
         'agents': agents_used, 'commands': commands_used,
     }, {'files': files_read, 'bytes': bytes_read, 'bad_lines': bad_lines,
-        'days': days, 'since': cutoff.date().isoformat(), 'until': now.date().isoformat()})
+        'days': days, 'since': cutoff.date().isoformat(), 'until': now.date().isoformat()},
+        prompts, main_use, routes)
 
 
 def _group(calls: list[dict], total_ctx: int) -> dict:
@@ -215,7 +256,7 @@ def _group(calls: list[dict], total_ctx: int) -> dict:
             'output': sum(c['output'] for c in calls)}
 
 
-def _summarize(calls, launches, file_meta, usage, scope) -> dict:
+def _summarize(calls, launches, file_meta, usage, scope, prompts=None, main_use=None, routes=None) -> dict:
     for c in calls:
         c['ctx'] = c['input'] + c['cr'] + c['cw']
     total_ctx = sum(c['ctx'] for c in calls)
@@ -321,6 +362,17 @@ def _summarize(calls, launches, file_meta, usage, scope) -> dict:
     sub_types = sorted(({'type': k, 'transcripts': v['transcripts'], 'calls': v['calls'], 'ctx': v['ctx'],
                          'models': dict(v['models'])} for k, v in types.items()), key=lambda r: -r['ctx'])[:20]
 
+    # routing: replay each main session's first prompt against the routes file (prompt text stays here)
+    route_sessions = []
+    for fid, cs in by_file.items():
+        if file_meta[fid]['sub']:
+            continue
+        parts = Path(fid).parts
+        use = (main_use or {}).get(fid) or {'skills': set(), 'agents': set(), 'servers': set()}
+        route_sessions.append({'prompt': (prompts or {}).get(fid), 'first': cs[0]['ctx'],
+                               'ctx': sess[Path(parts[1]).stem if len(parts) > 1 else fid]['ctx'], **use})
+    routing = summarize_routing(routes, route_sessions)
+
     named = sum(1 for l in launches if l['model'])
     return {
         'scope': {**scope, 'calls': len(calls), 'transcripts': len(by_file),
@@ -343,6 +395,7 @@ def _summarize(calls, launches, file_meta, usage, scope) -> dict:
                      'by_model': dict(Counter(l['model'] or '(none)' for l in launches))},
         'sub_types': sub_types,
         'usage': {k: dict(v.most_common()) for k, v in usage.items()},
+        'routing': routing,
     }
 
 
@@ -405,12 +458,42 @@ def scan_config(claude_dir: Path, claude_json: Path | None) -> dict:
     return out
 
 
-def scan(claude_dir: Path, days: int = 30, claude_json: Path | None = None, now: datetime | None = None) -> dict:
+def find_routes(claude_dir: Path, routes_path: Path | None = None) -> Routes | None:
+    """The routes file a first-prompt router reads: the given path (must exist), else
+    <claude_dir>/hooks/session-routes.json when present, else None."""
+    if routes_path is not None:
+        if not Path(routes_path).is_file():
+            raise FileNotFoundError(f'no routes file at {routes_path}')
+        path = Path(routes_path)
+    else:
+        path = Path(claude_dir) / 'hooks' / 'session-routes.json'
+        if not path.is_file():
+            return None
+    routes = load_routes(path)
+    routes.path = _display_path(path, Path(claude_dir))
+    return routes
+
+
+def _display_path(path: Path, claude_dir: Path) -> str:
+    """How outputs name a file: relative to the Claude folder, else with the home folder as ~, so the
+    report never carries the account name."""
+    path = path.resolve()
+    for base, label in ((claude_dir.resolve(), '<Claude folder>'), (Path.home().resolve(), '~')):
+        try:
+            return f'{label}/{path.relative_to(base).as_posix()}'
+        except ValueError:
+            continue
+    return path.as_posix()
+
+
+def scan(claude_dir: Path, days: int = 30, claude_json: Path | None = None, now: datetime | None = None,
+         routes_path: Path | None = None) -> dict:
     claude_dir = Path(claude_dir)
     if claude_json is None:
         guess = claude_dir.parent / '.claude.json'
         claude_json = guess if guess.is_file() else None
-    result = scan_transcripts(claude_dir, days, now)
+    routes = find_routes(claude_dir, routes_path)  # read first, so a broken routes file fails before the long scan
+    result = scan_transcripts(claude_dir, days, now, routes)
     result['config'] = scan_config(claude_dir, claude_json)
     result['generated'] = (now or datetime.now(timezone.utc)).isoformat(timespec='seconds')
     return result

@@ -1,4 +1,4 @@
-"""Regenerate docs/report-demo.png from fake demo data (needs: pip install playwright)."""
+"""Regenerate the README screenshots in docs/ from fake demo data (needs: pip install playwright)."""
 import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
@@ -31,5 +31,8 @@ with tempfile.TemporaryDirectory() as tmp:
         pg.evaluate("document.querySelectorAll('h2')[1].scrollIntoView()")
         pg.wait_for_timeout(200)
         pg.screenshot(path=str(ROOT / 'docs' / 'report-trims.png'))
+        pg.evaluate("[...document.querySelectorAll('h3')].find(h => h.textContent.startsWith('Routing')).scrollIntoView()")
+        pg.wait_for_timeout(200)
+        pg.screenshot(path=str(ROOT / 'docs' / 'report-routing.png'))
         b.close()
-print('wrote docs/report-demo.png, docs/report-demo-dark.png, docs/report-trims.png')
+print('wrote docs/report-demo.png, docs/report-demo-dark.png, docs/report-trims.png, docs/report-routing.png')

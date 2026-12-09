@@ -3,6 +3,7 @@
     python -m token_audit                       # scan ~/.claude, last 30 days
     python -m token_audit --days 14 --out audit # custom window and output folder
     python -m token_audit --no-ccusage          # skip money figures (no Node.js needed)
+    python -m token_audit --routes routes.json  # replay first prompts against another routes file
 """
 from __future__ import annotations
 
@@ -51,6 +52,8 @@ def main(argv=None) -> int:
     p.add_argument('--out', type=Path, default=Path('token-audit-out'), help='output folder (default ./token-audit-out)')
     p.add_argument('--no-ccusage', action='store_true', help='skip ccusage; the report shows tokens but no money')
     p.add_argument('--ccusage-json', type=Path, default=None, help='use an existing `ccusage claude daily --json` file')
+    p.add_argument('--routes', type=Path, default=None,
+                   help='routes file to replay first prompts against (default: <claude-dir>/hooks/session-routes.json when present)')
     p.add_argument('--version', action='version', version=f'claude-token-audit {__version__}')
     a = p.parse_args(argv)
 
@@ -59,7 +62,7 @@ def main(argv=None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     print(f'Scanning {a.claude_dir} (last {a.days} days)...')
     t0 = time.time()
-    result = scan(a.claude_dir, a.days, a.claude_json)
+    result = scan(a.claude_dir, a.days, a.claude_json, routes_path=a.routes)
     (a.out / 'scan.json').write_text(json.dumps(result, indent=1, default=str), encoding='utf-8')
     sc = result['scope']
     print(f"  {sc['files']:,} transcript files, {sc['calls']:,} model calls, {time.time() - t0:.0f}s")
