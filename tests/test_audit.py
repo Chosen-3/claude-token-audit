@@ -2,6 +2,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -11,6 +12,9 @@ from token_audit.report import analyze, load_ccusage, render  # noqa: E402
 from token_audit.routing import RoutesError, decide, load_routes  # noqa: E402
 from token_audit.scan import scan  # noqa: E402
 from tests.fixture import MARKER, NOW, ROUTES, build_demo, build_routing, build_small  # noqa: E402
+
+# The CLI counts its window back from today, so reach back past the fixture's 30 days before NOW.
+CLI_DAYS = str((datetime.now(timezone.utc) - NOW).days + 32)
 
 
 class SmallFixture(unittest.TestCase):
@@ -168,7 +172,7 @@ class RoutingFixture(unittest.TestCase):
             routes = home / 'elsewhere.json'
             routes.write_text(json.dumps(ROUTES), encoding='utf-8')
             out = home / 'out'
-            self.assertEqual(main(['--claude-dir', str(claude), '--days', '400', '--out', str(out),
+            self.assertEqual(main(['--claude-dir', str(claude), '--days', CLI_DAYS, '--out', str(out),
                                    '--no-ccusage', '--routes', str(routes)]), 0)
             r = json.loads((out / 'scan.json').read_text(encoding='utf-8'))['routing']
             self.assertEqual((r['route_count'], r['status']['routed']), (4, 4))
@@ -180,7 +184,7 @@ class DemoFixture(unittest.TestCase):
             home = Path(tmp)
             claude, cc = build_demo(home)
             out = home / 'out'
-            self.assertEqual(main(['--claude-dir', str(claude), '--days', '400', '--out', str(out), '--ccusage-json', str(cc)]), 0)
+            self.assertEqual(main(['--claude-dir', str(claude), '--days', CLI_DAYS, '--out', str(out), '--ccusage-json', str(cc)]), 0)
             page = (out / 'REPORT.html').read_text(encoding='utf-8')
             self.assertNotIn('{{', page)
             self.assertIn('Make Sonnet the default for helpers', page)

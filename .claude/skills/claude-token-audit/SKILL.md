@@ -7,11 +7,12 @@ description: Run, verify and extend the claude-token-audit repo (scanner, sessio
 
 ## Run
 1. `python -m unittest discover -s tests -t .` — all tests must pass before any commit.
-2. `python audit.py --out token-audit-out --no-ccusage` runs it on your own `~/.claude`; add
+2. `python audit.py --out token-audit-out --no-ccusage` runs it on your own Claude folder (`$CLAUDE_CONFIG_DIR`,
+   or `~/.claude` when that is unset); add
    `--claude-dir` for another folder. Open `token-audit-out/REPORT.html`.
 3. After visual changes, `python docs/make_screenshot.py` (needs `pip install playwright pillow` and
    `playwright install chromium`) and look at the eight PNGs it writes: `docs/report-demo`, `report-trims`,
-   `report-routing` and `report-prompt`, each with a `-dark` twin. Each one is a framed crop of one report section;
+   `report-routing` and `report-prompt`, each with a `-dark` twin. Each one is a framed crop of part of the report;
    change `PARTS` in the script when a section's markup changes.
 4. After changing README words or numbers that a panel shows, edit `.github/readme/build.py` and run
    `python .github/readme/build.py` (needs `pip install fonttools brotli uharfbuzz pillow`, and a network
@@ -29,17 +30,18 @@ description: Run, verify and extend the claude-token-audit repo (scanner, sessio
   (`test_prompt_text_never_leaves`).
 - New placeholder: add `{{NAME}}` to `template.html` and the replacement in `render()`;
   `test_report_without_money` fails if any `{{` is left.
-- Version bump: `__init__.py`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and the
+- Version bump: `token_audit/__init__.py`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and the
   version lines under ## Verify in `skills/token-audit/SKILL.md` and in this file.
 
 ## Verify
-- `python -m unittest discover -s tests -t .` ends with `OK` (19 tests).
+- `python -m unittest discover -s tests -t .` prints `Ran 19 tests` and `OK`.
 - `python audit.py --version` prints `claude-token-audit 0.2.0`.
 - The demo run writes `scan.json`, `REPORT.html` and `PROMPT.md`. From the repo root,
-  `python -c "import tempfile; from pathlib import Path; from tests.fixture import build_demo; print(*build_demo(Path(tempfile.mkdtemp())))"`
-  prints the demo's `.claude` folder and ccusage file; then run
-  `python audit.py --claude-dir <that folder> --days 400 --ccusage-json <that file> --out <a temp folder>`.
-  The fixture's dates end on 2026-12-07, so `--days 400` keeps them in the window.
+  `python -c "import tempfile; from pathlib import Path; from tests.fixture import build_demo; print(*build_demo(Path(tempfile.mkdtemp())), sep=chr(10))"`
+  prints the demo's `.claude` folder and ccusage file on two lines; then run
+  `python audit.py --claude-dir <that folder> --days <N> --ccusage-json <that file> --out <a temp folder>`,
+  where N is the number of days since 2026-11-06 (the fixture covers the 30 days to 2026-12-07). Delete the
+  temp folders afterwards.
 - That demo `REPORT.html` contains no `{{`, and opened headless in Playwright with `color_scheme` set to
   light and then dark, it logs no console errors.
 - `git grep -n -i "secret-value-never-print" -- . ":!.claude/skills"` matches only files under `tests/`.
@@ -49,4 +51,5 @@ description: Run, verify and extend the claude-token-audit repo (scanner, sessio
 - `python .github/readme/build.py` lists 16 SVGs (hero, pileup, flow and footer, each light and dark at two
   widths), each under 300 KB, and does not print `check failed`.
 - When `<Claude folder>/hooks/session-routes.json` exists, the routing section of a real run's `REPORT.html`
-  names it as `<Claude folder>/hooks/session-routes.json`, never as an absolute path.
+  shows it as `<Claude folder>/hooks/session-routes.json` (in the HTML source:
+  `&lt;Claude folder&gt;/hooks/session-routes.json`), never as an absolute path.
